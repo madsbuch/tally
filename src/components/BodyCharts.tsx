@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { STORE_SHOWN_DAYS } from "../lib/body";
 import type { HourlyLevel } from "../lib/body";
-import type { Point } from "../lib/bodyModel";
+import type { Dose, Point } from "../lib/bodyModel";
 import { shiftDay } from "../lib/daystamp";
 import { todayStr } from "../lib/db";
 import type { Band } from "../lib/storeModels";
@@ -73,6 +73,7 @@ export function LevelCurve({
   minScale,
   marks = [],
   overlay,
+  plan,
 }: {
   level: HourlyLevel;
   now: number;
@@ -94,9 +95,11 @@ export function LevelCurve({
     color: string;
     dots: { at: number; value: number; title: string }[];
   };
+  /** A what-if: where the level goes with something added that isn't logged. */
+  plan?: { series: Point[]; doses: Dose[] } | null | undefined;
 }) {
   const { series, from, to, doses } = level;
-  const peak = Math.max(minScale, threshold != null ? threshold * 1.6 : 0, ...series.map((p) => p.amount));
+  const peak = Math.max(minScale, threshold != null ? threshold * 1.6 : 0, ...series.map((p) => p.amount), ...(plan?.series ?? []).map((p) => p.amount));
   const yMax = peak * 1.12;
   const x = (t: number) => ((t - from) / (to - from)) * VB_W;
   const y = (v: number) => VB_H - (v / yMax) * VB_H;
@@ -154,6 +157,7 @@ export function LevelCurve({
               </>
             )}
           </g>
+          {plan && <path d={line(plan.series)} className="level-plan" vectorEffect="non-scaling-stroke" />}
           <line
             x1={x(now)}
             x2={x(now)}
@@ -178,6 +182,16 @@ export function LevelCurve({
             className="level-dose"
             style={{ left: `${(x(d.at) / VB_W) * 100}%` }}
             title={`${clock(d.at)}`}
+          >
+            {glyph}
+          </span>
+        ))}
+        {plan?.doses.map((d, i) => (
+          <span
+            key={`p${i}`}
+            className="level-dose level-dose-plan"
+            style={{ left: `${(x(d.at) / VB_W) * 100}%` }}
+            title={`What if, ${clock(d.at)}`}
           >
             {glyph}
           </span>
@@ -212,6 +226,18 @@ export function LevelCurve({
           </span>
         ))}
       </div>
+      {plan && (
+        <div className="level-legend">
+          <span>
+            <i style={{ "--key": "var(--text)" }} />
+            with what you&apos;re trying out
+          </span>
+          <span>
+            <i className="dash" style={{ "--key": color }} />
+            without
+          </span>
+        </div>
+      )}
     </div>
   );
 }

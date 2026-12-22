@@ -2297,6 +2297,320 @@ textarea.chat-input {
   }
 }
 
+/* What if: something added that isn't logged. */
+.level-plan {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.level-dose-plan {
+  opacity: 0.65;
+}
+
+.level-legend i.dash {
+  background: repeating-linear-gradient(90deg, var(--key) 0 3px, transparent 3px 5px);
+}
+
+.plan-add {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.plan-add .btn {
+  padding-left: 4px;
+  padding-right: 4px;
+  white-space: nowrap;
+}
+
+.plan-item {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.plan-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.plan-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.plan-amount {
+  min-width: 96px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-step {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-elev);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.plan-step:disabled {
+  opacity: 0.4;
+}
+
+.plan-remove {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.plan-time {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  accent-color: var(--accent);
+}
+
+.plan-when {
+  min-width: 96px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.plan-line {
+  display: flex;
+  gap: 8px;
+}
+
+.plan-warn {
+  color: var(--warn);
+}
+
+/* Foods from the diary that would fill a low store. */
+.food-hints {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.food-hints-title {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.food-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.food-hint-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.food-hint-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.food-hint-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.food-hint-week {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Your nights: a dot a night, caffeine at bedtime across, sleep up. */
+.nights-ylabel {
+  margin: 10px 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.nights-ylabel::first-letter {
+  text-transform: uppercase;
+}
+
+.nights-chart {
+  display: flex;
+  height: 150px;
+}
+
+.nights-yaxis {
+  position: relative;
+  flex: 0 0 52px;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.nights-yaxis span {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.nights-plot {
+  position: relative;
+  flex: 1;
+  margin-right: 20px;
+}
+
+.nights-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--border);
+}
+
+.nights-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--faint);
+}
+
+.nights-dot {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.nights-dot::after,
+.nights-key {
+  content: "";
+  display: block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  border-radius: 50%;
+  border: 2px solid var(--caffeine);
+  background: var(--caffeine);
+  box-shadow: 0 0 0 1.5px var(--card);
+}
+
+.nights-dot-drinks::after,
+.level-legend i.nights-key-drinks {
+  background: var(--card);
+}
+
+.nights-dot-on {
+  z-index: 1;
+}
+
+.nights-dot-on::after {
+  box-shadow: 0 0 0 3px var(--text);
+}
+
+.level-legend i.nights-key {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+}
+
+.level-legend i.nights-key:not(.nights-key-drinks) {
+  background: var(--caffeine);
+}
+
+.nights-xaxis {
+  position: relative;
+  height: 14px;
+  margin: 6px 20px 0 52px;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.nights-xaxis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.nights-picked {
+  min-height: 2.6em;
+  margin-top: 8px;
+}
+
+.nights-compare {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.nights-verdict {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.nights-row {
+  display: grid;
+  grid-template-columns: 96px 1fr 56px 54px;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.nights-row .tank {
+  height: 8px;
+}
+
+.nights-value,
+.nights-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nights-count {
+  color: var(--muted);
+}
+
 /* Fasting stages: a sideways strip, current stage in the middle ---------- */
 
 .stage-card {

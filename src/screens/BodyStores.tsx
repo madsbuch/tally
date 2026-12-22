@@ -27,6 +27,9 @@ import {
 import { formatAmount } from "../lib/nutrients";
 import { useGo } from "../lib/navigation";
 import InfoButton from "../components/InfoButton";
+import FoodHints, { NoFoods } from "../components/FoodHints";
+import type { FoodHints as FoodHintsByStore } from "../lib/bodyFoods";
+import type { PlanOutcome } from "../lib/bodyPlan";
 import {
   BandGauge,
   LevelCurve,
@@ -41,6 +44,7 @@ import {
 import { DAY_MS, SLEEP_SHOWN_NIGHTS } from "../lib/body";
 
 type Snap = BodySnapshot;
+type Foods = FoodHintsByStore;
 
 function Head({
   title,
@@ -134,7 +138,7 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
   );
 }
 
-export function Omega3Card({ snap }: { snap: Snap }) {
+export function Omega3Card({ snap, foods }: { snap: Snap; foods: Foods }) {
   const o = snap.omega3;
   const advice =
     o.index >= OMEGA3_TARGET
@@ -186,12 +190,13 @@ export function Omega3Card({ snap }: { snap: Snap }) {
         band={o.band}
         format={(n) => `${n}%`}
       />
+      <FoodHints hints={foods.epa_dha_g} />
       {!o.test && <LabLink />}
     </div>
   );
 }
 
-export function FerritinCard({ snap }: { snap: Snap }) {
+export function FerritinCard({ snap, foods }: { snap: Snap; foods: Foods }) {
   const f = snap.ferritin;
   const rising = f.avg30 > 0 && f.settles > f.level + 5;
   const advice =
@@ -247,12 +252,13 @@ export function FerritinCard({ snap }: { snap: Snap }) {
         series={f.series}
         band={f.band}
       />
+      <FoodHints hints={foods.iron_mg} />
       {!f.test && <LabLink />}
     </div>
   );
 }
 
-export function ReservesCard({ snap }: { snap: Snap }) {
+export function ReservesCard({ snap, foods }: { snap: Snap; foods: Foods }) {
   return (
     <div className="card level-card">
       <Head
@@ -296,6 +302,12 @@ export function ReservesCard({ snap }: { snap: Snap }) {
           </div>
         ))}
       </div>
+      {snap.reserves
+        .filter((r) => foods[r.def.key]?.foods.length)
+        .map((r) => (
+          <FoodHints key={r.def.key} hints={foods[r.def.key]} label={r.def.label} />
+        ))}
+      <NoFoods names={snap.reserves.filter((r) => foods[r.def.key]?.foods.length === 0).map((r) => r.def.label)} />
     </div>
   );
 }
@@ -311,7 +323,7 @@ function drainWords(drain: number): string | null {
   return `about ${pct}% ${drain > 1 ? "faster" : "slower"} than`;
 }
 
-export function GlycogenCard({ snap }: { snap: Snap }) {
+export function GlycogenCard({ snap, plan }: { snap: Snap; plan?: PlanOutcome["glycogen"] | undefined }) {
   const g = snap.glycogen;
   const now = snap.at;
   const pct = Math.round(LIVER_KETOSIS * 100);
@@ -345,6 +357,7 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         thresholdLabel="ketosis"
         glyph="🍞"
         minScale={100}
+        plan={plan}
         overlay={{
           series: g.ketoneCurve,
           max: ketonePeak * 1.1,

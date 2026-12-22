@@ -10,6 +10,11 @@
  * the question. Then glycogen, training load and sleep debt (BodyStores.tsx),
  * and fasting.
  *
+ * On top, "What if I have…" lays a coffee, drink, meal or run that hasn't
+ * happened over the curves; low stores name foods from the diary that would
+ * fill them; and the nights card holds coffee and drinks against the sleep
+ * that followed.
+ *
  * All of it is read from the diary (lib/body.ts); nothing here is logged.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -58,6 +63,13 @@ import {
   TrainingCard,
 } from "./BodyStores";
 import FastingSection from "./FastingSection";
+import WhatIf from "../components/WhatIf";
+import NightsCard from "../components/NightsCard";
+import FoodHints from "../components/FoodHints";
+import { DEFAULT_CUP_MG, lastCup, nextBedtime, planOutcome, usualCupMg } from "../lib/bodyPlan";
+import type { LastCup, PlanItem } from "../lib/bodyPlan";
+import { nightPatterns } from "../lib/bodyNights";
+import { foodHints } from "../lib/bodyFoods";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 
 const WORKING_PCT = Math.round(CREATINE_WORKING * 100);
@@ -82,6 +94,14 @@ function vitaminDCaption(v: BodySnapshot["vitaminD"]): string {
     advice = "Higher than it needs to be. There's no gain past 150.";
   }
   return [advice, pace, source].filter(Boolean).join(" ");
+}
+
+/** When the last coffee of the day should be, in a line. */
+function lastCupCaption(c: LastCup, now: number): string {
+  const bed = `bed around ${clockDay(c.bedAt, now)}`;
+  if (c.at == null) return `Another ${c.mg} mg cup now would still be over ${CAFFEINE_SLEEP_MG} mg at ${bed}.`;
+  if (c.bedAt - c.at < 10 * 60_000) return `A ${c.mg} mg cup fits any time before ${bed}.`;
+  return `Last ${c.mg} mg cup by ${clockDay(c.at, now)}, for ${bed}.`;
 }
 
 export default function BodyPage() {
@@ -115,6 +135,26 @@ export default function BodyPage() {
     [intake, profile, now],
   );
 
+  const [planItems, setPlanItems] = useState<PlanItem[]>([]);
+  const ahead = useMemo(() => {
+    if (!intake || !profile) return null;
+    const bedAt = nextBedtime(intake.nights, now);
+    const cupMg = usualCupMg(intake, now);
+    return { bedAt, cupMg, cup: bedAt == null ? null : lastCup(intake, profile, now, cupMg, bedAt) };
+  }, [intake, profile, now]);
+  const plan = useMemo(
+    () =>
+      intake && profile && snap && planItems.length > 0
+        ? planOutcome(intake, profile, snap, planItems, ahead?.bedAt ?? null)
+        : null,
+    [intake, profile, snap, planItems, ahead],
+  );
+  const patterns = useMemo(
+    () => (intake && profile ? nightPatterns(intake, profile, Date.now()) : null),
+    [intake, profile],
+  );
+  const foods = useMemo(() => (intake && snap ? foodHints(intake, snap) : {}), [intake, snap]);
+
   const caffeineMg = useGlide(snap?.caffeine.now ?? 0);
   const alcoholG = useGlide(snap?.alcohol.now ?? 0);
 
@@ -141,6 +181,15 @@ export default function BodyPage() {
         </div>
       ) : (
         <>
+          <WhatIf
+            items={planItems}
+            onChange={setPlanItems}
+            plan={plan}
+            snap={snap}
+            bedAt={ahead?.bedAt ?? null}
+            cupMg={ahead?.cupMg ?? DEFAULT_CUP_MG}
+          />
+
           <div className="card level-card">
             <div className="level-head">
               <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
@@ -164,8 +213,13 @@ export default function BodyPage() {
                   />
                   <p>
                     The line at {CAFFEINE_SLEEP_MG} mg is roughly where caffeine
-                    stops measurably costing deep sleep. Ask the coach to compare
-                    caffeine at bedtime with your sleep.
+                    stops measurably costing deep sleep. &ldquo;Your nights&rdquo;,
+                    under Sleep, shows whether it does for you.
+                  </p>
+                  <p>
+                    The last cup is the latest your usual one can go in and still
+                    leave you under that line all night. Bedtime is the middle of
+                    when you fell asleep over the last two weeks.
                   </p>
                 </InfoButton>
               </div>
@@ -182,6 +236,7 @@ export default function BodyPage() {
                   : snap.caffeine.belowSleepAt <= now
                     ? `Under ${CAFFEINE_SLEEP_MG} mg: clear for sleep.`
                     : `Under ${CAFFEINE_SLEEP_MG} mg at ${clockDay(snap.caffeine.belowSleepAt, now)}.`}
+              {ahead?.cup && ` ${lastCupCaption(ahead.cup, now)}`}
             </div>
             <LevelCurve
               level={snap.caffeine}
@@ -191,6 +246,7 @@ export default function BodyPage() {
               thresholdLabel={`sleep · ${CAFFEINE_SLEEP_MG} mg`}
               glyph="☕"
               minScale={60}
+              plan={plan?.caffeine}
             />
           </div>
 
@@ -229,13 +285,14 @@ export default function BodyPage() {
                       snap.alcohol.goneAt == null ? "in over two days" : `at ${clockDay(snap.alcohol.goneAt, now)}`
                     }`}
             </div>
-            {(snap.alcohol.doses.length > 0 || snap.alcohol.now >= 0.1) && (
+            {(snap.alcohol.doses.length > 0 || snap.alcohol.now >= 0.1 || plan?.alcohol) && (
               <LevelCurve
                 level={snap.alcohol}
                 now={now}
                 color="var(--alcohol)"
                 glyph="🍷"
                 minScale={GRAMS_PER_DRINK}
+                plan={plan?.alcohol}
               />
             )}
           </div>
@@ -352,6 +409,7 @@ export default function BodyPage() {
               series={snap.vitaminD.series}
               band={snap.vitaminD.band}
             />
+            <FoodHints hints={foods.vitamin_d_ug} />
             {!snap.vitaminD.test && (
               <button
                 type="button"
@@ -363,18 +421,19 @@ export default function BodyPage() {
             )}
           </div>
 
-          <Omega3Card snap={snap} />
-          <FerritinCard snap={snap} />
-          <ReservesCard snap={snap} />
+          <Omega3Card snap={snap} foods={foods} />
+          <FerritinCard snap={snap} foods={foods} />
+          <ReservesCard snap={snap} foods={foods} />
 
           <div className="section-title">Fuel</div>
-          <GlycogenCard snap={snap} />
+          <GlycogenCard snap={snap} plan={plan?.glycogen} />
 
           <div className="section-title">Training</div>
           <TrainingCard snap={snap} />
 
           <div className="section-title">Sleep</div>
           <SleepCard snap={snap} onNeed={(h) => void changeSleepNeed(h)} />
+          {patterns && <NightsCard patterns={patterns} />}
         </>
       )}
 

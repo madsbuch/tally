@@ -56,6 +56,7 @@ export const STEP_MS = 5 * 60_000;
 /** Caffeine: 5 h is the textbook adult average; the setting overrides it. */
 export const DEFAULT_CAFFEINE_HALF_LIFE_H = 5;
 export const CAFFEINE_HALF_LIVES = [3, 4, 5, 6, 7] as const;
+// Spec: BODY-6
 /**
  * Roughly where caffeine stops measurably costing deep sleep. Not a cliff,
  * a line worth drawing so "when can I sleep" has an answer.

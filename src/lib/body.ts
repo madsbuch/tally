@@ -149,6 +149,10 @@ export interface Intake {
   workouts: (WorkoutBurn & { day: string })[];
   /** Hours slept per night, keyed by the morning's local day. */
   sleepByNight: Map<string, number>;
+  /** Each night's main sleep (the longest that ended that day), for its bedtime and stages. */
+  nights: Night[];
+  /** The meal entries themselves, for what was eaten and not just how much. */
+  entries: FoodEntry[];
   /** Meter readings, a ketone and a glucose strip taken together as one. */
   readings: FuelReading[];
   /** Local days inside a recorded fast: nothing logged there is nothing eaten. */
@@ -157,6 +161,20 @@ export interface Intake {
   garminDays: GarminTrainingDay[];
   /** Garmin's own load focus, newest, with the day it's for. */
   garminBalance: { day: string; balance: GarminLoadBalance } | null;
+}
+
+/** Shorter than this is a nap, minutes. */
+const NIGHT_MIN = 180;
+
+export interface Night {
+  /** The morning's local day. */
+  day: string;
+  /** When they fell asleep, epoch ms. */
+  at: number;
+  /** Minutes east of UTC where it was slept; null = here. */
+  offsetMin: number | null;
+  sleepMin: number;
+  deepMin: number | null;
 }
 
 /** What Garmin itself says about a day's training (direct sync only). */
@@ -181,7 +199,7 @@ const MARINE =
   /fish|salmon|laks|mackerel|makrel|sardin|herring|sild|tuna|tun\b|trout|ørred|anchov|ansjos|krill|cod liver|levertran|tran\b|algae|alge|omega|seafood|rejer|shrimp|prawn|oyster|østers|mussel|musling/i;
 const MARINE_SHARE = 0.85;
 
-function epaDhaOf(e: { title: string }, n: Nutrients): number | undefined {
+export function epaDhaOf(e: { title: string }, n: Nutrients): number | undefined {
   if (n.epa_dha_g != null) return n.epa_dha_g;
   return n.omega3_g != null && MARINE.test(e.title) ? n.omega3_g * MARINE_SHARE : undefined;
 }
@@ -236,6 +254,8 @@ function intakeFrom(
     loggedDays: new Set(),
     workouts: [],
     sleepByNight: new Map(),
+    nights: [],
+    entries,
     readings: fuelReadings(readings),
     fastedDays,
     garminDays,
@@ -274,11 +294,23 @@ function intakeFrom(
       day: w.day ?? todayStr(new Date(w.performed_at)),
     });
   }
+  const nights = new Map<string, Night>();
   for (const s of sleep) {
     const night = s.day ?? todayStr(new Date(s.ended_at));
-    const h = Math.max(0, s.duration_min - (s.awake_min ?? 0)) / 60;
-    out.sleepByNight.set(night, (out.sleepByNight.get(night) ?? 0) + h);
+    const min = Math.max(0, s.duration_min - (s.awake_min ?? 0));
+    out.sleepByNight.set(night, (out.sleepByNight.get(night) ?? 0) + min / 60);
+    // A nap on a day whose night wasn't synced isn't that night.
+    if (min >= NIGHT_MIN && min > (nights.get(night)?.sleepMin ?? 0)) {
+      nights.set(night, {
+        day: night,
+        at: Date.parse(s.started_at),
+        offsetMin: s.tz_offset_min,
+        sleepMin: min,
+        deepMin: s.deep_min,
+      });
+    }
   }
+  out.nights = [...nights.values()];
   return out;
 }
 
@@ -522,7 +554,8 @@ function daily(map: Map<string, number>, endDay: string, count: number): number[
   return Array.from({ length: count }, (_, i) => map.get(shiftDay(endDay, i - count + 1)) ?? 0);
 }
 
-const recent = (doses: Dose[], atMs: number) =>
+/** The doses up to `atMs` that can still matter at it. */
+export const recentDoses = (doses: Dose[], atMs: number) =>
   doses.filter((d) => d.at <= atMs && d.at > atMs - HOURLY_LOOKBACK_MS);
 
 export interface HourlyLevel {
@@ -646,6 +679,8 @@ export interface BodySnapshot {
     series: number[];
     /** Average daily amount over the last 30 logged days. */
     avg30: number;
+    /** The same, counting only what gets in (B12 is capped by the gut). */
+    counted30: number;
   }[];
   glycogen: {
     /** 0..1 of a full liver / muscle store. */
@@ -657,6 +692,8 @@ export interface BodySnapshot {
     muscleBand: Band;
     /** Muscle, 0..1, over the days in `muscleSinceMs`..now, every 15 minutes. */
     muscleSeries: number[];
+    /** Muscle, 0..1, over the same window as `curve`. */
+    muscleCurve: Point[];
     /** What workouts took out of muscle and carbs put back since `muscleSinceMs`, g. */
     muscleBurnedG: number;
     muscleRefilledG: number;
@@ -736,9 +773,9 @@ export function snapshotOf(
   const inWindow = (doses: Dose[]) => doses.filter((d) => d.at >= from && d.at <= atMs);
 
   const ck = caffeineKinetics(profile.caffeineHalfLifeH);
-  const cDoses = recent(intake.caffeine, atMs);
+  const cDoses = recentDoses(intake.caffeine, atMs);
   const ak = alcoholKinetics(profile.weightKg);
-  const aDoses = recent(intake.alcohol, atMs);
+  const aDoses = recentDoses(intake.alcohol, atMs);
   const alcoholNow = levelAt(aDoses, ak, atMs);
 
   const day = todayStr(new Date(atMs));
@@ -801,6 +838,7 @@ export function snapshotOf(
         band: bandOf(RESERVE_BANDS, fraction),
         series: series.slice(-STORE_SHOWN_DAYS),
         avg30: meanLogged(days.slice(-30)),
+        counted30: meanLogged(days.slice(-30).map((v) => (v == null ? v : (def.effective?.(v) ?? v)))),
       };
     }),
     glycogen: glycogenOf(intake, profile, atMs),
@@ -937,7 +975,16 @@ function drainFitOf(intake: Intake, weightKg: number, atMs: number): DrainFit | 
   return fit;
 }
 
-function glycogenOf(intake: Intake, profile: BodyProfile, atMs: number): BodySnapshot["glycogen"] {
+/**
+ * Glycogen around `atMs`, from what was logged by then — and, for a what-if
+ * (lib/bodyPlan.ts), carbs and workouts still to come.
+ */
+export function glycogenOf(
+  intake: Intake,
+  profile: BodyProfile,
+  atMs: number,
+  planned: { carbs: Dose[]; workouts: WorkoutBurn[] } = { carbs: [], workouts: [] },
+): BodySnapshot["glycogen"] {
   const from = atMs - GLYCOGEN_BACK_H * HOUR_MS;
   const to = atMs + GLYCOGEN_AHEAD_H * HOUR_MS;
   const warm = from - GLYCOGEN_WARMUP_H * HOUR_MS;
@@ -953,8 +1000,8 @@ function glycogenOf(intake: Intake, profile: BodyProfile, atMs: number): BodySna
   const muscleSince = atMs - MUSCLE_SHOWN_DAYS * DAY_MS;
   // The chart's window is the last day; muscle's story is the last few.
   const run = simulateGlycogen({
-    carbs,
-    workouts,
+    carbs: [...carbs, ...planned.carbs],
+    workouts: [...workouts, ...planned.workouts],
     readings,
     fromMs: muscleSince,
     ledgerFromMs: muscleSince,
@@ -975,6 +1022,7 @@ function glycogenOf(intake: Intake, profile: BodyProfile, atMs: number): BodySna
     muscleCapG: run.muscleCapG,
     muscleBand: bandOf(MUSCLE_BANDS, nowPoint?.muscle ?? 0),
     muscleSeries: run.points.filter((p) => p.t <= atMs).map((p) => p.muscle),
+    muscleCurve: points.map((p) => ({ t: p.t, amount: p.muscle })),
     muscleBurnedG: run.muscleBurnedG,
     muscleRefilledG: run.muscleRefilledG,
     muscleSinceMs: muscleSince,
@@ -1146,8 +1194,8 @@ export function levelsAt(
   const ck = caffeineKinetics(profile.caffeineHalfLifeH);
   const ak = alcoholKinetics(profile.weightKg);
   return moments.map((t) => ({
-    caffeineMg: levelAt(recent(intake.caffeine, t), ck, t),
-    alcoholG: levelAt(recent(intake.alcohol, t), ak, t),
+    caffeineMg: levelAt(recentDoses(intake.caffeine, t), ck, t),
+    alcoholG: levelAt(recentDoses(intake.alcohol, t), ak, t),
   }));
 }
 

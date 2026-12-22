@@ -12,7 +12,38 @@
       "soThat": "I know when my last cup should be",
       "requirements": [
         "#BODY-1",
-        "#BODY-2"
+        "#BODY-2",
+        "#BODY-6",
+        "#BODY-8"
+      ]
+    },
+    {
+      "id": "US-14",
+      "as": "someone deciding whether to have another coffee, drink or meal",
+      "want": "to see what it would do before I have it",
+      "soThat": "I can pick what and when instead of finding out at bedtime",
+      "requirements": [
+        "#BODY-8",
+        "#BODY-9"
+      ]
+    },
+    {
+      "id": "US-15",
+      "as": "someone wondering whether late coffee or drinks cost me sleep",
+      "want": "to see my own nights with and without them side by side",
+      "soThat": "I go by my own body and not by the average",
+      "requirements": [
+        "#BODY-10",
+        "#BODY-12"
+      ]
+    },
+    {
+      "id": "US-16",
+      "as": "someone whose store of a nutrient is low",
+      "want": "to know which foods I already eat would fill it",
+      "soThat": "I can fix it without learning new recipes",
+      "requirements": [
+        "#BODY-13"
       ]
     }
   ],
@@ -72,6 +103,38 @@
     {
       "id": "BODY-5",
       "text": "The glycogen estimate is corrected by ketone readings, weighted by the glucose reading taken with them."
+    },
+    {
+      "id": "BODY-6",
+      "text": "The Body tab says the latest time a usual cup of coffee can be had and still leave caffeine under `body.caffeine-sleep-line` from the usual bedtime on."
+    },
+    {
+      "id": "BODY-7",
+      "text": "The usual bedtime is the median time of falling asleep over the last `body.bedtime-window`; with fewer than `body.bedtime-min-nights` nights synced there is none, and what depends on it is not shown."
+    },
+    {
+      "id": "BODY-8",
+      "text": "The user can add a coffee, a drink, a meal or a run at a time up to `body.plan-ahead` ahead, and the caffeine, alcohol and glycogen curves show the course with it next to the course without."
+    },
+    {
+      "id": "BODY-9",
+      "text": "What is tried out this way is not logged or stored, and is gone when the user leaves the Body tab."
+    },
+    {
+      "id": "BODY-10",
+      "text": "The Body tab compares deep sleep on nights with caffeine over `body.caffeine-sleep-line` at bedtime against the other nights, and on nights with alcohol still in the body against nights without, over the last `body.nights-window`; without sleep stages it compares time asleep."
+    },
+    {
+      "id": "BODY-11",
+      "text": "A night that follows a day with nothing logged is left out of the comparison."
+    },
+    {
+      "id": "BODY-12",
+      "text": "A difference between nights is called one only with at least `body.nights-min` nights on each side and when it is larger than chance would usually explain; otherwise the comparison says it can't tell yet."
+    },
+    {
+      "id": "BODY-13",
+      "text": "When the vitamin D, omega-3, ferritin or a vitamin reserve is low, or vitamin D is heading there, and the logged intake is too small to raise it, the Body tab lists foods from the diary's last `body.foods-window` that would close the gap, with how many servings a week each would take."
     }
   ],
   "related": [
@@ -89,6 +152,44 @@
         "6h",
         "7h"
       ]
+    },
+    {
+      "id": "body.caffeine-sleep-line",
+      "type": "number",
+      "value": 50,
+      "unit": "mg"
+    },
+    {
+      "id": "body.bedtime-window",
+      "type": "duration",
+      "value": "14d"
+    },
+    {
+      "id": "body.bedtime-min-nights",
+      "type": "number",
+      "value": 3,
+      "unit": "nights"
+    },
+    {
+      "id": "body.plan-ahead",
+      "type": "duration",
+      "value": "12h"
+    },
+    {
+      "id": "body.nights-window",
+      "type": "duration",
+      "value": "60d"
+    },
+    {
+      "id": "body.nights-min",
+      "type": "number",
+      "value": 5,
+      "unit": "nights"
+    },
+    {
+      "id": "body.foods-window",
+      "type": "duration",
+      "value": "90d"
     }
   ]
 }
