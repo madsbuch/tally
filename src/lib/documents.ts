@@ -8,8 +8,7 @@
  * parts that make it useful to the coach.
  *
  * Reading happens once, at upload. Every later conversation then works from
- * text: cheap, searchable, and available to the scheduled check-in, which has
- * no vision call of its own.
+ * text: cheap and searchable, with no vision call.
  */
 import {
   addDocument,
@@ -25,7 +24,6 @@ import { analyzeDocument } from "./openrouter";
 import { readPhotoDataUrl, saveDocumentFile, savePhoto } from "./photos";
 import { withBackgroundTask } from "./background";
 import { onAppResume, wasSuspendedSince } from "./appLifecycle";
-import { cacheCoachPromptPrefix } from "./coach";
 import { DEFAULT_VISION_MODEL, SETTING_KEYS } from "./types";
 import type { LibraryDocument } from "./types";
 import { LIBRARY_TABLES, onTablesChanged } from "./live";
@@ -93,9 +91,6 @@ async function processDocument(id: string): Promise<void> {
     if (!doc) return;
     try {
       await withBackgroundTask("Reading your document", () => readDocument(doc));
-      // A new result is part of what the coach knows, and the scheduled
-      // check-in reads that from the cached prefix.
-      void cacheCoachPromptPrefix();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       // Suspended mid-read is not a failure: keep it pending so returning to
@@ -165,7 +160,6 @@ export async function retryDocument(id: string): Promise<void> {
 export async function removeDocument(doc: LibraryDocument): Promise<void> {
   await deleteDocument(doc.id);
   for (const page of documentPages(doc)) await deletePhotoIfUnused(page);
-  void cacheCoachPromptPrefix();
 }
 
 /** Pick up documents whose reading was interrupted (call on app start). */

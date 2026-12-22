@@ -32,7 +32,7 @@ export const settings = sqliteTable("settings", {
 
 /**
  * State that belongs to this device and never leaves it: sync bookmarks for
- * Health Connect and Garmin, caches, the unread check-in badge. Which keys
+ * Health Connect and Garmin, caches. Which keys
  * live here is decided by `DEVICE_SETTING_KEYS` in lib/types.ts.
  */
 export const deviceSettings = sqliteTable("device_settings", {
@@ -287,8 +287,7 @@ export const fasts = sqliteTable("fasts", {
  *
  * The image is kept, but what the coach actually reads is the extracted text:
  * a summary and the individual measurements. Extracting once at upload keeps
- * every later conversation cheap, searchable, and usable by the scheduled
- * check-in, which has no vision call available to it.
+ * every later conversation cheap and searchable.
  */
 export const documents = sqliteTable(
   "documents",
@@ -496,15 +495,15 @@ export const experimentTrials = sqliteTable(
 );
 
 /**
- * Every check-in the coach started, so it can't repeat itself. Gives the
- * trigger engine three things at once: when a trigger last fired (cooldown),
- * how many times it has spoken today (budget), and which chat it wrote into.
+ * Every check-in the coach started, from when it opened
+ * conversations itself. Check-ins are gone, so nothing writes here now; the
+ * rows stay as history, since old chats quote their ids.
  */
 export const coachRuns = sqliteTable(
   "coach_runs",
   {
     id: rowId("coach_runs"),
-    /** Trigger that won the evaluation (see lib/coachTriggers.ts). */
+    /** Trigger that won the evaluation ("daily_recap", "sleep_debt", …). */
     triggerKey: text("trigger_key").notNull(),
     /** Local day "YYYY-MM-DD" it fired on. */
     day: text("day").notNull(),
@@ -516,9 +515,9 @@ export const coachRuns = sqliteTable(
 );
 
 /**
- * What the AI cost: one row per coach turn or check-in, with what OpenRouter
+ * What the AI cost: one row per coach turn (or, once, check-in), with what OpenRouter
  * reported for every request in it. The ledger behind the spend shown in
- * Settings and on each chat, and behind the check-in's daily budget.
+ * Settings and on each chat.
  */
 export const aiUsage = sqliteTable(
   "ai_usage",
@@ -527,7 +526,7 @@ export const aiUsage = sqliteTable(
     createdAt: text("created_at").notNull(),
     /** Local day "YYYY-MM-DD" it was spent on. */
     day: text("day").notNull(),
-    /** "coach" (a conversation turn) | "checkin" (the coach opening one). */
+    /** "coach" (a conversation turn) | "checkin" (the coach opening one; no longer written). */
     source: text("source").notNull(),
     /** The chat it was spent in; null when none was saved. */
     chatId: text("chat_id"),
@@ -991,7 +990,7 @@ export const garminDays = sqliteTable("garmin_days", {
 // ---------------------------------------------------------------------------
 // Sync (see src-tauri/src/sync/). These are kept up to date by triggers on
 // every synced table, generated into the migration that created them — so
-// every writer is covered, the Android check-in worker and Rust included.
+// every writer is covered, Rust included.
 // The app never writes them itself.
 // ---------------------------------------------------------------------------
 

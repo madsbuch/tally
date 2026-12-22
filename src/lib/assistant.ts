@@ -91,8 +91,7 @@ import {
 import { SETTING_KEYS } from "./types";
 import { ID_PREFIXES, idArg, idArgProblem } from "./ids";
 import type { IdPrefix } from "./ids";
-import { coachModelFor, coachReasoning } from "./coachModel";
-import type { CoachPurpose } from "./coachModel";
+import { coachModel, coachReasoning } from "./coachModel";
 import type { NotedEntryKind, Nutrients } from "./types";
 import { isKeyOf } from "./guards";
 
@@ -459,7 +458,7 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
           follow_up_in_days: {
             type: "number",
             description:
-              "Come back to this unprompted in this many days. Use it whenever something is worth revisiting, a symptom they mentioned, a change they're trying, a commitment with a horizon. Judge the interval from the thing itself: a few days for something that should settle quickly, a week or two for a habit. Omit when there is nothing to check back on.",
+              "Come back to this in this many days: from then on it is marked due, and you raise it the next time they talk to you. Use it whenever something is worth revisiting, a symptom they mentioned, a change they're trying, a commitment with a horizon. Judge the interval from the thing itself: a few days for something that should settle quickly, a week or two for a habit. Omit when there is nothing to check back on.",
           },
         },
         required: ["kind", "text"],
@@ -486,7 +485,7 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
           follow_up_in_days: {
             type: "number",
             description:
-              "Set or move the reminder to this many days from now. After raising a follow-up, use this to come back again if it still needs watching.",
+              "Set or move the reminder to this many days from now. After raising a follow-up, use this to come back again if it still needs watching, or clear_follow_up if it doesn't: it stays due until you do.",
           },
           clear_follow_up: {
             type: "boolean",
@@ -1853,10 +1852,6 @@ export interface AssistantTurnOptions {
    * instead of throwing it away.
    */
   onRound?: () => void;
-  /** Which model setting to run on (see lib/coachModel.ts). Default "chat". */
-  purpose?: CoachPurpose;
-  /** Most requests this turn may make. Default MAX_ROUNDS. */
-  maxRounds?: number;
   /** The conversation it runs in, so its cost is logged against it. */
   chatId?: string | null;
 }
@@ -1878,19 +1873,18 @@ export async function runAssistantTurn(
   const apiKey = await getSetting(SETTING_KEYS.openrouterApiKey);
   if (!apiKey) throw new Error("Add your OpenRouter API key in Settings → AI first.");
   const [model, reasoning] = await Promise.all([
-    coachModelFor(opts.purpose ?? "chat"),
+    coachModel(),
     coachReasoning(),
   ]);
 
   let delivered = 0;
-  const maxRounds = opts.maxRounds ?? MAX_ROUNDS;
-  for (let round = 0; round < maxRounds; round++) {
+  for (let round = 0; round < MAX_ROUNDS; round++) {
     // After a delivery an empty completion just means "I'm done" — models
     // routinely end the turn that way after their final send_message call.
     const turn = await chatWithTools(apiKey, model, messages, ASSISTANT_TOOLS, {
       allowEmpty: delivered > 0,
       reasoning: reasoning || undefined,
-      feature: opts.purpose === "checkin" ? "checkin" : "coach",
+      feature: "coach",
       chatId: opts.chatId ?? null,
     });
     const content = turn.content?.trim() || "";

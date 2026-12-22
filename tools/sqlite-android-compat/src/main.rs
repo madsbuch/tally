@@ -1,6 +1,5 @@
 // Applies Tally's migrations with SQLite 3.39 (what Android 14 ships) and
-// performs the writes the Android check-in worker makes, checking the sync
-// triggers parse and record them.
+// makes some typical writes, checking the sync triggers parse and record them.
 use rusqlite::Connection;
 use std::fs;
 
@@ -18,7 +17,7 @@ fn main() {
             conn.execute_batch(&sql).unwrap_or_else(|e| panic!("{file}: {e}"));
         }
     }
-    // What CoachDb.kt does, statement for statement in shape.
+    // Inserts, upserts, updates and a delete, on synced and local tables.
     conn.execute("INSERT INTO settings (key, value) VALUES ('openrouter_api_key', 'k') ON CONFLICT(key) DO UPDATE SET value = excluded.value", []).unwrap();
     conn.execute("INSERT INTO device_settings (key, value) VALUES ('coach_unread_chat', 'c') ON CONFLICT(key) DO UPDATE SET value = excluded.value", []).unwrap();
     conn.execute("INSERT INTO chats (id, created_at, updated_at, title, messages) VALUES ('c1', 'now', 'now', 'Hi', '[]')", []).unwrap();
@@ -57,5 +56,5 @@ fn main() {
     }
     let seqs: Vec<i64> = rows.iter().map(|r| r.3).collect();
     assert!(seqs.windows(2).all(|w| w[0] < w[1]));
-    println!("OK: migrations and worker writes behave on SQLite {}", rusqlite::version());
+    println!("OK: migrations and writes behave on SQLite {}", rusqlite::version());
 }

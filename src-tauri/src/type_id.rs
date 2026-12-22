@@ -1,8 +1,8 @@
 //! Row ids are TypeIDs (https://github.com/jetify-com/typeid): a prefix naming
 //! what the row is, `_`, then the 128 bits of a UUID in 26 characters of
 //! Crockford base32 — `chat_01h455vb4pex5vsknk084sn02q`. The same encoding
-//! lives in src/lib/ids.ts, in the migration that re-spelled the old UUIDs,
-//! and in Kotlin (CoachDb.kt); all four must agree bit for bit.
+//! lives in src/lib/ids.ts and in the migration that re-spelled the old UUIDs;
+//! all three must agree bit for bit.
 
 /// Crockford's base32, lower case, as TypeID spells it.
 const ALPHABET: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";

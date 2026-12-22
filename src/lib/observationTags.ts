@@ -25,7 +25,7 @@ import {
 } from "./db";
 import { onAppResume } from "./appLifecycle";
 import { withBackgroundTask } from "./background";
-import { coachModelFor } from "./coachModel";
+import { coachModel } from "./coachModel";
 import { suggestObservationTags } from "./openrouter";
 import { tagsFromList } from "./states";
 import { SETTING_KEYS } from "./types";
@@ -54,8 +54,7 @@ export async function tagObservation(id: string): Promise<void> {
         return;
       }
       try {
-        // The cheapest text model they've set: this is a small, unasked job.
-        const model = await coachModelFor("checkin");
+        const model = await coachModel();
         const picked = await suggestObservationTags(
           apiKey,
           model,

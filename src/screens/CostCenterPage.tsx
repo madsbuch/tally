@@ -186,7 +186,7 @@ export default function CostCenterPage() {
           <InfoButton title="Cost center">
             <p>
               Every request Tally makes to an AI model goes through your
-              OpenRouter key: the coach, its check-ins, reading photos and
+              OpenRouter key: the coach, reading photos and
               estimating meals, documents, entry conversations. Each one is
               logged here with what OpenRouter billed for it.
             </p>

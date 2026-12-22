@@ -6,7 +6,7 @@
 //! It also holds the Wi-Fi multicast lock while the app runs, without which
 //! Android drops the mDNS announcements sync finds devices by.
 //!
-//! Like the coach plugin, this only schedules: Tauri's bridge runs Rust →
+//! This only schedules: Tauri's bridge runs Rust →
 //! Kotlin, and the work itself goes back into Rust through JNI.
 
 use serde::{Deserialize, Serialize};

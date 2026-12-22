@@ -4,8 +4,8 @@
  * feature and by model, and spend over time.
  *
  * Every request to OpenRouter is logged under the feature that made it (see
- * `logUsage` in lib/openrouter.ts); the Android check-in worker logs its own
- * as "checkin". Pure, so the roll-ups can be tested without a database.
+ * `logUsage` in lib/openrouter.ts); "checkin" is what the coach's retired check-ins
+ * cost. Pure, so the roll-ups can be tested without a database.
  */
 
 export const AI_FEATURES = [
@@ -25,7 +25,7 @@ export type AiFeature = (typeof AI_FEATURES)[number];
 
 const FEATURE_INFO: Record<AiFeature, { label: string; detail: string }> = {
   coach: { label: "Coach chats", detail: "Conversations with the coach" },
-  checkin: { label: "Coach check-ins", detail: "Messages the coach sent unasked" },
+  checkin: { label: "Coach check-ins", detail: "Messages the coach used to send unasked" },
   diary: {
     label: "Photo & food estimates",
     detail: "Reading captures and estimating meals and workouts",

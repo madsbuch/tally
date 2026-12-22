@@ -38,7 +38,6 @@ import {
   updateTrial,
 } from "./db";
 import type { ExperimentDraft, ExperimentPatch, TrialPatch } from "./db";
-import { cacheCoachPromptPrefix } from "./coach";
 import { shiftDay } from "./daystamp";
 import type { AutoMetric, ExperimentArm, ExperimentMeasure } from "./schemas";
 import { AUTO_METRIC_INFO, REFEED_WINDOW_H } from "./experimentMetrics";
@@ -64,15 +63,6 @@ export function parseExperimentId(raw: string | undefined): string | null {
 
 export function onExperimentsChanged(handler: () => void): () => void {
   return onTablesChanged(EXPERIMENT_TABLES, handler);
-}
-
-/**
- * Every write goes through here: the coach's prompt carries each running
- * experiment's progress and next option (and the copy cached for the Android
- * check-in has to follow), and so does any screen showing them.
- */
-async function changed(): Promise<void> {
-  await cacheCoachPromptPrefix();
 }
 
 // ---------------------------------------------------------------------------
@@ -268,19 +258,15 @@ export function summarize(
 // ---------------------------------------------------------------------------
 
 export async function createExperiment(draft: ExperimentDraft): Promise<string> {
-  const id = await addExperiment(draft);
-  await changed();
-  return id;
+  return addExperiment(draft);
 }
 
 export async function saveExperiment(id: string, patch: ExperimentPatch): Promise<void> {
   await updateExperiment(id, patch);
-  await changed();
 }
 
 export async function removeExperiment(id: string): Promise<void> {
   await deleteExperiment(id);
-  await changed();
 }
 
 export async function startTrial(
@@ -289,19 +275,15 @@ export async function startTrial(
   startedAt: string,
   fastId: string | null = null,
 ): Promise<string> {
-  const id = await addTrial({ experiment_id: e.id, arm, fast_id: fastId, started_at: startedAt });
-  await changed();
-  return id;
+  return addTrial({ experiment_id: e.id, arm, fast_id: fastId, started_at: startedAt });
 }
 
 export async function saveTrial(id: string, patch: TrialPatch): Promise<void> {
   await updateTrial(id, patch);
-  await changed();
 }
 
 export async function removeTrial(id: string): Promise<void> {
   await deleteTrial(id);
-  await changed();
 }
 
 /**
@@ -315,7 +297,6 @@ export async function openTrialsForFast(fast: Fast, endedAt: Date): Promise<void
   const running = await listRunningExperimentsFor("fasting");
   if (running.length === 0) return;
   const existing = await listTrialsForFast(fast.id);
-  let opened = false;
   for (const e of running) {
     if (existing.some((t) => t.experiment_id === e.id)) continue;
     const arm = nextArm(e, await listTrials(e.id));
@@ -325,7 +306,5 @@ export async function openTrialsForFast(fast: Fast, endedAt: Date): Promise<void
       fast_id: fast.id,
       started_at: endedAt.toISOString(),
     });
-    opened = true;
   }
-  if (opened) await changed();
 }

@@ -11,23 +11,10 @@ import {
   DEFAULT_STANCE,
   LENGTH_LABELS,
   TONE_LABELS,
-  cacheCoachPromptPrefix,
   loadCoachStance,
   saveCoachStance,
 } from "../lib/coach";
 import type { CoachLength, CoachStance, CoachTone } from "../lib/coach";
-import {
-  DEFAULT_CHECKIN_HOUR,
-  TRIGGERS,
-  defaultTriggers,
-  loadCheckinHour,
-  loadCoachTriggers,
-  saveCheckinHour,
-  saveCoachTriggers,
-  syncCoachSchedule,
-} from "../lib/coachTriggers";
-import type { CoachTriggers, TriggerKey } from "../lib/coachTriggers";
-import { runCoachCheckin } from "../lib/coachCheckin";
 import { useGo } from "../lib/navigation";
 
 const TONES: readonly CoachTone[] = ["gentle", "straight", "tough"];
@@ -122,25 +109,10 @@ function RankedList({
   );
 }
 
-/** Why a forced check-in produced nothing, in the user's terms. */
-const CHECKIN_REASONS: Record<string, string> = {
-  nothing: "Nothing worth raising right now. That's the coach working as intended.",
-  cooldown: "Everything it would have raised, it raised recently. Give it a few days.",
-  budget: "It has already spoken today.",
-  "no-key": "Add your OpenRouter API key first.",
-  busy: "A check-in is already running.",
-  failed: "The check-in failed. Check your connection and key.",
-  "spend-cap": "Check-ins have used today's spending cap.",
-};
-
 export default function CoachSettings() {
   const [stance, setStance] = useState<CoachStance>(DEFAULT_STANCE);
-  const [triggers, setTriggers] = useState<CoachTriggers>(defaultTriggers);
-  const [checkinHour, setCheckinHour] = useState(DEFAULT_CHECKIN_HOUR);
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [checkingIn, setCheckingIn] = useState(false);
-  const [checkinNote, setCheckinNote] = useState<string | null>(null);
   const savedTimer = useRef<number | null>(null);
   const go = useGo();
 
@@ -149,45 +121,10 @@ export default function CoachSettings() {
       setStance(s);
       setLoaded(true);
     });
-    void loadCoachTriggers().then(setTriggers);
-    void loadCheckinHour().then(setCheckinHour);
     return () => {
       if (savedTimer.current != null) window.clearTimeout(savedTimer.current);
     };
   }, []);
-
-  function commitTriggers(next: CoachTriggers) {
-    setTriggers(next);
-    // Re-point the Android alarm: turning everything off should cancel it.
-    void saveCoachTriggers(next).then(syncCoachSchedule).then(flashSaved);
-  }
-
-  function commitCheckinHour(hour: number) {
-    if (!isFinite(hour)) return;
-    const clamped = Math.min(23, Math.max(0, Math.round(hour)));
-    setCheckinHour(clamped);
-    void saveCheckinHour(clamped).then(syncCoachSchedule).then(flashSaved);
-  }
-
-  function patchTrigger(key: TriggerKey, patch: Partial<CoachTriggers[TriggerKey]>) {
-    const current = triggers[key];
-    commitTriggers({ ...triggers, [key]: { ...current, ...patch } });
-  }
-
-  async function checkInNow() {
-    setCheckingIn(true);
-    setCheckinNote(null);
-    try {
-      const r = await runCoachCheckin({ force: true });
-      setCheckinNote(
-        r.sent
-          ? "Done. It's at the top of your chats."
-          : (CHECKIN_REASONS[r.reason] ?? "Nothing to say right now."),
-      );
-    } finally {
-      setCheckingIn(false);
-    }
-  }
 
   function flashSaved() {
     setSaved(true);
@@ -198,9 +135,7 @@ export default function CoachSettings() {
   /** Persist immediately — every control here is a discrete choice. */
   function commit(next: CoachStance) {
     setStance(next);
-    void saveCoachStance(next)
-      .then(cacheCoachPromptPrefix)
-      .then(flashSaved);
+    void saveCoachStance(next).then(flashSaved);
   }
 
   if (!loaded) return null;
@@ -299,124 +234,6 @@ export default function CoachSettings() {
           placeholder="e.g. my weight"
           onChange={(avoid) => commit({ ...stance, avoid })}
         />
-      </div>
-
-      <div className="card">
-        <h2 className="card-title">When it speaks up</h2>
-        <p className="muted small" style={{ margin: "0 0 10px" }}>
-          At most one check-in a day, whatever fires, and each of these waits
-          days before raising the same thing twice. When several are true at
-          once, the coach opens with the most useful one and folds the rest in.
-        </p>
-        {TRIGGERS.map((t) => {
-          const c = triggers[t.key];
-          return (
-            <div key={t.key} className="field">
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                }}
-              >
-                <label className="label" style={{ margin: 0 }}>
-                  {t.title}
-                </label>
-                <div className="seg" style={{ flex: "0 0 auto", padding: 2, gap: 2 }}>
-                  {[false, true].map((on) => (
-                    <button
-                      key={String(on)}
-                      className={`seg-item${c.enabled === on ? " seg-item-active" : ""}`}
-                      style={{ flex: "0 0 auto", padding: "4px 12px", fontSize: 12 }}
-                      onClick={() => patchTrigger(t.key, { enabled: on })}
-                    >
-                      {on ? "On" : "Off"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <p className="muted small" style={{ margin: "6px 2px 0" }}>
-                {t.help}
-              </p>
-              {c.enabled && (t.hourLabel || t.thresholdLabel) && (
-                <div className="input-row" style={{ marginTop: 8 }}>
-                  {t.hourLabel && (
-                    <div>
-                      <label className="label">{t.hourLabel}</label>
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        max={23}
-                        inputMode="numeric"
-                        value={c.hour ?? t.defaults.hour}
-                        onChange={(e) =>
-                          patchTrigger(t.key, { hour: parseInt(e.target.value, 10) })
-                        }
-                      />
-                    </div>
-                  )}
-                  {t.thresholdLabel && (
-                    <div>
-                      <label className="label">{t.thresholdLabel}</label>
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        step="any"
-                        inputMode="decimal"
-                        value={c.threshold ?? 0}
-                        onChange={(e) =>
-                          patchTrigger(t.key, { threshold: parseFloat(e.target.value) })
-                        }
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-        <div className="field">
-          <label className="label" htmlFor="coach-checkin-hour">
-            Wake up and check in at
-          </label>
-          <div className="input-row" style={{ alignItems: "center" }}>
-            <input
-              id="coach-checkin-hour"
-              className="input"
-              type="number"
-              min={0}
-              max={23}
-              inputMode="numeric"
-              value={checkinHour}
-              onChange={(e) => setCheckinHour(parseInt(e.target.value, 10) || 0)}
-              onBlur={() => commitCheckinHour(checkinHour)}
-            />
-            <span className="faint small" style={{ flex: "0 0 auto" }}>
-              :00
-            </span>
-          </div>
-          <p className="muted small" style={{ margin: "8px 2px 0" }}>
-            On Android the app wakes itself at this hour and checks in even when
-            it&apos;s closed. Once a day, matching the one-message budget: the
-            times above still apply as &quot;not before&quot; guards.
-          </p>
-        </div>
-        <button
-          className="btn btn-block"
-          style={{ marginTop: 4 }}
-          disabled={checkingIn}
-          onClick={() => void checkInNow()}
-        >
-          {checkingIn ? <span className="spinner" /> : "Check in now"}
-        </button>
-        {checkinNote && (
-          <p className="muted small" style={{ margin: "8px 2px 0" }}>
-            {checkinNote}
-          </p>
-        )}
       </div>
 
       {/* Memory used to be listed here; it lives on the Coach tab now. */}

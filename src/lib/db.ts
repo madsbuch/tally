@@ -14,7 +14,6 @@ import {
   manualRevisions,
   experiments,
   experimentTrials,
-  coachRuns,
   dayGoalAdjustments,
   deletedImports,
   deviceSettings,
@@ -54,7 +53,6 @@ import type {
   ExperimentAssignment,
   ExperimentStatus,
   ExperimentTrial,
-  CoachRun,
   DayGoalAdjustment,
   EntryKind,
   EntryMessage,
@@ -1721,33 +1719,6 @@ export async function deleteCoachMemory(id: string): Promise<void> {
   await db.delete(coachMemory).where(eq(coachMemory.id, id));
 }
 
-/** Memories whose reminder has come due on or before `day`. */
-export async function listDueFollowUps(day: string): Promise<CoachMemory[]> {
-  const rows = await db
-    .select()
-    .from(coachMemory)
-    .where(and(isNotNull(coachMemory.followUpOn), lte(coachMemory.followUpOn, day)))
-    .orderBy(coachMemory.followUpOn);
-  return rows.map(toCoachMemory);
-}
-
-/**
- * Take the reminder off these memories. Called the moment a follow-up is
- * raised: a reminder fires once, and the coach re-arms it if the thing still
- * needs watching. Without this a follow-up the coach forgot to close would
- * come back every day and crowd out everything else.
- */
-export async function clearFollowUps(ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  const now = new Date().toISOString();
-  for (const id of ids) {
-    await db
-      .update(coachMemory)
-      .set({ followUpOn: null, updatedAt: now })
-      .where(eq(coachMemory.id, id));
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Manuals
 // ---------------------------------------------------------------------------
@@ -2114,45 +2085,6 @@ export async function updateTrial(id: string, patch: TrialPatch): Promise<void> 
 
 export async function deleteTrial(id: string): Promise<void> {
   await db.delete(experimentTrials).where(eq(experimentTrials.id, id));
-}
-
-// ---------------------------------------------------------------------------
-// Coach check-in history (cooldowns and the daily budget)
-// ---------------------------------------------------------------------------
-
-type CoachRunRow = typeof coachRuns.$inferSelect;
-
-function toCoachRun(r: CoachRunRow): CoachRun {
-  return {
-    id: r.id,
-    trigger_key: r.triggerKey,
-    day: r.day,
-    created_at: r.createdAt,
-    chat_id: r.chatId,
-  };
-}
-
-/** Check-ins since `sinceDay` (inclusive), newest first. */
-export async function listCoachRunsSince(sinceDay: string): Promise<CoachRun[]> {
-  const rows = await db
-    .select()
-    .from(coachRuns)
-    .where(gte(coachRuns.day, sinceDay))
-    .orderBy(desc(coachRuns.createdAt));
-  return rows.map(toCoachRun);
-}
-
-export async function addCoachRun(
-  triggerKey: string,
-  day: string,
-  chatId: string | null,
-): Promise<void> {
-  await db.insert(coachRuns).values({
-    triggerKey,
-    day,
-    chatId,
-    createdAt: new Date().toISOString(),
-  });
 }
 
 // ---------------------------------------------------------------------------

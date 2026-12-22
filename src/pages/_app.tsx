@@ -13,21 +13,12 @@ import { clearStaleBackgroundTask } from "../lib/background";
 import { installDocumentLifecycle, resumePendingDocuments } from "../lib/documents";
 import { installTaggingLifecycle, resumePendingTags } from "../lib/observationTags";
 import { convertSupplementLogs } from "../lib/supplementConversion";
-import { runCoachCheckin } from "../lib/coachCheckin";
-import { syncCoachSchedule } from "../lib/coachTriggers";
-import { cacheCoachPromptPrefix } from "../lib/coach";
 import {
   closeAssistantChat,
   getAssistantState,
   installAssistantLifecycle,
   subscribeAssistant,
 } from "../lib/assistantRunner";
-import {
-  onCheckinTapped,
-  takeOpenedCheckin,
-  tookCheckinThisVisit,
-  useUnreadCheckin,
-} from "../lib/coachInbox";
 import { STALE_CHAT_MS, chatIdOf, chatPath, useCurrentTab, useGo } from "../lib/navigation";
 import type { TabRoot } from "../lib/navigation";
 import { syncHealthConnect, syncHealthConnectIfStale } from "../lib/healthConnect";
@@ -35,7 +26,6 @@ import { syncGarminIfStale } from "../lib/garmin";
 import { scanAchievements } from "../lib/achievements";
 import { onSyncChanged, startSync } from "../lib/sync";
 import { notifyTablesChanged, onTablesChanged } from "../lib/live";
-import { notifyCoachInboxChanged } from "../lib/coachInbox";
 import { openAssistantChat } from "../lib/assistantRunner";
 import AchievementToast from "../components/AchievementToast";
 import ConfirmHost from "../components/ConfirmHost";
@@ -124,9 +114,6 @@ export default function App() {
   // The assistant keeps working after you leave its tab, so say so — otherwise
   // a turn running in the background is invisible.
   const assistantBusy = assistant.status === "running";
-  // A check-in the user hasn't opened: findable from any tab, for when its
-  // notification was swiped away or never seen.
-  const unreadCheckin = useUnreadCheckin();
   /** The page's scroller, where a pull to refresh starts. */
   const mainRef = useRef<HTMLElement | null>(null);
 
@@ -169,12 +156,6 @@ export default function App() {
       )
       // After sync: fresh Garmin data may complete achievements.
       .then(() => scanAchievements())
-      // Fresh data may also be worth a word from the coach. Self-throttling,
-      // and a no-op when no trigger fires, so it's safe on every start.
-      .then(() => runCoachCheckin())
-      // Keep the scheduled check-in armed (alarms don't survive a reinstall)
-      // and its prompt prefix current, since it runs with no JS to build one.
-      .then(() => Promise.all([syncCoachSchedule(), cacheCoachPromptPrefix()]))
       .catch((e) => console.error("Startup failed", e));
 
     // Everything that talks to OpenRouter runs outside the pages, so it keeps
@@ -186,7 +167,6 @@ export default function App() {
     const offAssistant = installAssistantLifecycle();
     const offDocuments = installDocumentLifecycle();
     const offTagging = installTaggingLifecycle();
-    const offCoach = onAppResume(() => void runCoachCheckin());
     // A running fast crosses its 16/24/48h marks while the app sits in the
     // background, with no diary change to notice it — check on the way back.
     const offScan = onAppResume(() => void scanAchievements().catch(() => {}));
@@ -204,7 +184,6 @@ export default function App() {
     return () => {
       offHealth();
       offScan();
-      offCoach();
       offDocuments();
       offTagging();
       offAssistant();
@@ -213,23 +192,12 @@ export default function App() {
     };
   }, []);
 
-  // What the coach knows changed (here or, through sync, elsewhere): the
-  // prompt cached for the Android check-in follows. It's written to
-  // device_settings, which wakes nobody, so this can't loop.
-  useEffect(
-    () =>
-      onTablesChanged(["coach_memory", "manuals", "experiments", "experiment_trials", "settings"], () =>
-        void cacheCoachPromptPrefix().catch(() => {}),
-      ),
-    [],
-  );
-
   // A fast started or ended on another device: the phone's ongoing fasting
   // notification follows (a no-op elsewhere).
   useEffect(() => onTablesChanged(["fasts"], () => void resyncFastNotification()), []);
 
-  // Back in front: the Android check-in worker may have written while the
-  // app was away, so every screen re-reads what it shows.
+  // Back in front: background sync may have written while the app was away,
+  // so every screen re-reads what it shows.
   useEffect(() => onAppResume(() => notifyTablesChanged("all")), []);
 
   // Another device's data arrived: every screen reloads what it shows, and
@@ -238,7 +206,6 @@ export default function App() {
     () =>
       onSyncChanged(() => {
         notifyTablesChanged("all");
-        notifyCoachInboxChanged();
         const a = getAssistantState();
         if (a.status !== "running" && a.chatId) void openAssistantChat(a.chatId);
       }),
@@ -261,38 +228,19 @@ export default function App() {
     };
   }, []);
 
-  // A check-in notification was tapped: go straight to its conversation.
-  // Asked at launch (the tap that started the app), on every return (the tap
-  // that brought it back) and when the plugin says so (a tap while the app was
-  // already in front). Each tap is handed out once, so asking again is safe.
-  useEffect(() => {
-    const follow = async (): Promise<void> => {
-      const chatId = await takeOpenedCheckin();
-      if (chatId !== null) go(chatPath(chatId), { jump: true });
-    };
-    void follow();
-    const offTap = onCheckinTapped(() => void follow());
-    const offResume = onAppResume((awayMs) => {
-      void follow().then(() => {
+  // Long enough away that the open conversation isn't where you are any more.
+  // Nothing is lost: the transcript is saved after every turn and the chat
+  // stays at the top of the list.
+  useEffect(
+    () =>
+      onAppResume((awayMs) => {
         if (awayMs < STALE_CHAT_MS) return;
-        // A return fires this twice (visibility, then focus), and the tap
-        // that caused it can be taken by either call or by the plugin's event
-        // before both. Whichever took it, a tap since coming back is where
-        // you are — not something to tidy away.
-        if (tookCheckinThisVisit()) return;
-        // Long enough away that the open conversation isn't where you are
-        // any more. Nothing is lost: the transcript is saved after every turn
-        // and the chat stays at the top of the list.
         if (getAssistantState().status !== "idle") return;
         if (chatIdOf(window.location.pathname) !== null) go("/assistant");
         else closeAssistantChat();
-      });
-    });
-    return () => {
-      offTap();
-      offResume();
-    };
-  }, [go]);
+      }),
+    [go],
+  );
 
   return (
     <div className="app">
@@ -327,13 +275,8 @@ export default function App() {
             >
               <span className="tab-icon">
                 {t.icon}
-                {t.to === "/assistant" && (assistantBusy || unreadCheckin) && (
-                  <span
-                    className={`tab-dot${assistantBusy ? "" : " tab-dot-unread"}`}
-                    aria-label={
-                      assistantBusy ? "Coach is working" : "Your coach checked in"
-                    }
-                  />
+                {t.to === "/assistant" && assistantBusy && (
+                  <span className="tab-dot" aria-label="Coach is working" />
                 )}
               </span>
               <span className="tab-label">{t.label}</span>

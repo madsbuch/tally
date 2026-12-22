@@ -6,7 +6,6 @@ import { DEFAULT_VISION_MODEL, SETTING_KEYS } from "../lib/types";
 import type { ORModel } from "../lib/types";
 import {
   COACH_REASONING_OPTIONS,
-  parseBudget,
   parseCoachReasoning,
 } from "../lib/coachModel";
 import type { CoachReasoning } from "../lib/coachModel";
@@ -123,30 +122,25 @@ function CoachModelPicker({
 }
 
 /**
- * The settings that decide what the coach costs: which model it chats and
- * checks in on, how hard it thinks, and a daily cap on check-ins. What it
- * actually spent is in the cost center (Settings → Cost center).
+ * The settings that decide what the coach costs: which model it runs on and
+ * how hard it thinks. What it actually spent is in the cost center (Settings → Cost center).
  */
 export default function CoachCostSettings() {
   const [loaded, setLoaded] = useState(false);
   const [models, setModels] = useState<ORModel[]>([]);
   const [visionModel, setVisionModel] = useState(DEFAULT_VISION_MODEL);
   const [coachModel, setCoachModel] = useState("");
-  const [checkinModel, setCheckinModel] = useState("");
   const [reasoning, setReasoning] = useState<CoachReasoning>("");
-  const [budget, setBudget] = useState("");
 
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const [cache, vision, coach, checkin, effort, cap] = await Promise.all([
+      const [cache, vision, coach, effort] = await Promise.all([
         getSetting(SETTING_KEYS.modelsCache),
         getSetting(SETTING_KEYS.visionModel),
         getSetting(SETTING_KEYS.coachModel),
-        getSetting(SETTING_KEYS.checkinModel),
         getSetting(SETTING_KEYS.coachReasoning),
-        getSetting(SETTING_KEYS.checkinDailyBudget),
-      ]).catch(() => [null, null, null, null, null, null] as const);
+      ]).catch(() => [null, null, null, null] as const);
       if (!alive) return;
       let list: ORModel[] = [];
       if (cache) {
@@ -166,9 +160,7 @@ export default function CoachCostSettings() {
       setModels(usable);
       setVisionModel(vision || DEFAULT_VISION_MODEL);
       setCoachModel(coach ?? "");
-      setCheckinModel(checkin ?? "");
       setReasoning(parseCoachReasoning(effort));
-      setBudget(cap ?? "");
       setLoaded(true);
     })();
     return () => {
@@ -182,16 +174,7 @@ export default function CoachCostSettings() {
     );
   }
 
-  function commitBudget() {
-    const n = parseBudget(budget);
-    const str = n == null ? "" : String(n);
-    setBudget(str);
-    save(SETTING_KEYS.checkinDailyBudget, str);
-  }
-
   if (!loaded) return null;
-
-  const coachName = models.find((m) => m.id === coachModel)?.name ?? coachModel;
 
   return (
     <>
@@ -212,18 +195,7 @@ export default function CoachCostSettings() {
             save(SETTING_KEYS.coachModel, id);
           }}
         />
-        <CoachModelPicker
-          label="Check-ins"
-          hint={coachModel || visionModel}
-          value={checkinModel}
-          fallbackLabel={coachModel ? `Same as chats (${coachName})` : "Same as chats"}
-          models={models}
-          onChange={(id) => {
-            setCheckinModel(id);
-            save(SETTING_KEYS.checkinModel, id);
-          }}
-        />
-        <div className="field">
+        <div className="field" style={{ marginBottom: 0 }}>
           <label className="label">Thinking</label>
           <div className="seg">
             {COACH_REASONING_OPTIONS.map((o) => (
@@ -242,24 +214,6 @@ export default function CoachCostSettings() {
           <p className="faint small" style={{ margin: "6px 0 0" }}>
             For models that think before answering. Thinking is billed as output, so
             less of it costs less; models that don&apos;t think ignore this.
-          </p>
-        </div>
-        <div className="field" style={{ marginBottom: 0 }}>
-          <label className="label" htmlFor="checkin-budget">
-            Check-in cap per day (USD)
-          </label>
-          <input
-            id="checkin-budget"
-            className="input"
-            inputMode="decimal"
-            placeholder="No cap"
-            value={budget}
-            onChange={(e) => setBudget(e.target.value)}
-            onBlur={commitBudget}
-          />
-          <p className="faint small" style={{ margin: "6px 0 0" }}>
-            Once check-ins have spent this much today, the coach stays quiet until
-            tomorrow. Asking for one in Settings ignores the cap.
           </p>
         </div>
       </div>

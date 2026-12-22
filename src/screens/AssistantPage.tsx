@@ -15,7 +15,6 @@ import {
 } from "../lib/assistantRunner";
 import type { UiItem } from "../lib/assistantRunner";
 import AssistantChart from "../components/AssistantChart";
-import { markCheckinRead, useUnreadCheckin } from "../lib/coachInbox";
 import { chatPath, parseChatId, useGo, useUp, useUpLabel } from "../lib/navigation";
 import InfoButton from "../components/InfoButton";
 import CoachShelf from "../components/CoachShelf";
@@ -82,7 +81,6 @@ export default function AssistantPage() {
   const go = useGo();
   const up = useUp();
   const upLabel = useUpLabel("Chats");
-  const unread = useUnreadCheckin();
 
   const [history, setHistory] = useState<ChatSummary[]>([]);
   /** Whether the chat list has loaded, so the starters don't flash past. */
@@ -118,7 +116,7 @@ export default function AssistantPage() {
     let alive = true;
     openAssistantChat(chatId)
       .then((result) => {
-        // Deleted since — a stale notification, say. The list is where it was.
+        // Deleted since, on another device say. The list is where it was.
         if (alive && result === "missing") go("/assistant");
       })
       .catch((e) => {
@@ -145,20 +143,14 @@ export default function AssistantPage() {
     };
   }, [chatId, live, busy, go]);
 
-  // Opening a check-in is reading it, however you got here: the banner, the
-  // list, or the notification that announced it.
-  useEffect(() => {
-    if (chatId !== null) void markCheckinRead(chatId);
-  }, [chatId]);
-
   // Arriving at the list is leaving the conversation that was open, so the
   // Coach tab stops going back to it. A turn still running keeps its chat.
   useEffect(() => {
     if (!inChat) closeAssistantChat();
   }, [inChat]);
 
-  // Live: chats started, continued or deleted here, by the check-in, or on
-  // another device.
+  // Live: chats started, continued or deleted here or on another
+  // device.
   const chatsVersion = useTablesVersion(["chats"]);
   useEffect(() => {
     if (!inChat) {
@@ -249,9 +241,8 @@ export default function AssistantPage() {
               on between chats.
             </p>
             <p>
-              It also starts conversations of its own when something in the data
-              is worth a word. Set what it should push you toward, and when it
-              may check in, under Settings → Coach.
+              It speaks when you do. Set what it should push you toward, and how
+              it talks, under Settings → Coach.
             </p>
           </InfoButton>
         </h1>
@@ -261,17 +252,6 @@ export default function AssistantPage() {
           </button>
         )}
       </header>
-
-      {unread && unread.id !== chatId && (
-        <button className="coach-unread" onClick={() => go(chatPath(unread.id))}>
-          <span className="coach-unread-icon">🔔</span>
-          <span className="coach-unread-main">
-            <span className="coach-unread-title">Your coach checked in</span>
-            <span className="coach-unread-sub">{unread.title}</span>
-          </span>
-          <span className="row-end">›</span>
-        </button>
-      )}
 
       {hasKey === false && (
         <div className="card">

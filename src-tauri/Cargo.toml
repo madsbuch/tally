@@ -33,7 +33,6 @@ sha2 = "0.10"
 # Same sqlx as tauri-plugin-sql: photo commands bind BLOBs on its pool.
 sqlx = { version = "0.8", default-features = false, features = ["sqlite"] }
 tauri-plugin-background = { path = "plugins/background" }
-tauri-plugin-coach = { path = "plugins/coach" }
 tauri-plugin-fasting = { path = "plugins/fasting" }
 tauri-plugin-health-connect = { path = "plugins/health-connect" }
 tauri-plugin-share = { path = "plugins/share" }

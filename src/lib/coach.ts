@@ -203,9 +203,8 @@ const roundOrNull = (v: number | null, dp?: number, scale = 1): number | null =>
   v == null ? null : round(v * scale, dp);
 
 /**
- * A compact, deterministic read of the diary. Kept narrow on purpose: these
- * same numbers have to be reproducible in Rust for the scheduled check-in, so
- * every field here is a plain sum or average, never a nutrient-model judgement.
+ * A compact, deterministic read of the diary. Kept narrow on purpose: every
+ * field here is a plain sum or average, never a nutrient-model judgement.
  */
 export async function buildCoachDigest(day = todayStr()): Promise<CoachDigest> {
   const weekStart = shiftDay(day, -6);
@@ -647,24 +646,17 @@ async function loadExperimentsWithTrials(): Promise<
   }
 }
 
-export interface CoachPromptOptions {
-  /** Extra framing for a proactive check-in; absent for a normal chat. */
-  occasion?: string;
-}
-
 /**
- * Everything in the prompt that does NOT change with the clock or the diary:
- * who the coach is, the stance you set, what it remembers, the guardrails, and
- * how to deliver.
+ * The system prompt: only what holds for the whole conversation — who the
+ * coach is, the stance you set, what it remembers, the guardrails, and how to
+ * deliver.
  *
- * Split out and cached (see `cacheCoachPromptPrefix`) because the scheduled
- * Android check-in has to assemble this same prompt in Kotlin, at a moment
- * when no JavaScript is running. Rather than re-implement stance and memory
- * rendering over there and watch the two drift apart, Kotlin reads this
- * prefix and appends only what it can compute itself: the digest and the
- * occasion.
+ * Providers cache a request's longest repeated prefix, and the system prompt
+ * comes before the whole history. When it carried the clock it changed every
+ * minute, and every message then paid full price to resend the conversation
+ * behind it. The parts that move go in `buildCoachContext` instead.
  */
-export async function buildCoachPromptPrefix(): Promise<string> {
+export async function buildCoachSystemPrompt(): Promise<string> {
   const [stance, memory, documents, manuals, experiments] = await Promise.all([
     loadCoachStance(),
     listCoachMemory().catch((): CoachMemory[] => []),
@@ -684,8 +676,8 @@ export async function buildCoachPromptPrefix(): Promise<string> {
     "## What you know about them",
     renderMemory(memory, today),
     "Keep this current as you go: `remember` something durable the moment it comes up, `update_memory` when a commitment is met or abandoned, `forget` what turned out to be wrong. Never record anything they told you to drop.",
-    "When they mention something worth revisiting (a symptom, a change they're trying, a plan with a horizon) remember it WITH a follow-up. That's what makes you a coach rather than a diary: you come back to it unprompted.",
-    "A reminder fires once and is then cleared. When you follow one up, close it out: `forget` it if it's settled, `update_memory` with a new follow_up_in_days if it still needs watching.",
+    "When they mention something worth revisiting (a symptom, a change they're trying, a plan with a horizon) remember it WITH a follow-up. That's what makes you a coach rather than a diary: once it's due, you come back to it the next time they talk to you, without being asked.",
+    "A reminder marked FOLLOW UP NOW stays that way until you close it. When you follow one up, close it out in the same turn: `forget` it if it's settled, `update_memory` with a new follow_up_in_days if it still needs watching, or with clear_follow_up if it's only worth keeping.",
     "The Body tab models what's in them from the diary: caffeine and alcohol by the hour; glycogen by the day; creatine, beta-alanine, vitamin D, omega-3, ferritin and vitamin reserves by the week; plus training load and sleep debt. `query_body_levels` reads it at any moment; `query_levels_at_sleep` lines up caffeine and alcohol at bedtime with each night's sleep, use it when sleep comes up, and to tell them when their last coffee should be.",
     "They can keep meals for reuse, saved meals, with exact numbers (often a shop's official values), which the diary logs as-is whenever they eat them again. `list_saved_meals` shows what's saved; `save_meal` keeps a diary entry when they ask; `edit_saved_meal` renames or deletes one on request.",
     "They often tell you how they're doing. When they describe a moment they noticed something about themselves (a feeling, something the body did, an urge, a thought that came up), put it in their diary with `log_observation`, tagged from their list and in their own words, and mention it in a short line. Their diary is where they look back, so a moment told only to you is lost to them. Skip what's already in today's observations.",
@@ -726,26 +718,11 @@ export async function buildCoachPromptPrefix(): Promise<string> {
 }
 
 /**
- * The system prompt: only what holds for the whole conversation.
- *
- * Providers cache a request's longest repeated prefix, and the system prompt
- * comes before the whole history. When it carried the clock it changed every
- * minute, and every message then paid full price to resend the conversation
- * behind it. The parts that move go in `buildCoachContext` instead.
- */
-export async function buildCoachSystemPrompt(): Promise<string> {
-  return buildCoachPromptPrefix();
-}
-
-/**
  * The parts that move: the clock, the diary digest, the fasting manual while
- * a fast runs, and the occasion when the coach opened the conversation
- * itself. Sent as a note ahead of each user message, so the history before it
+ * a fast runs. Sent as a note ahead of each user message, so the history before it
  * stays exactly as the provider cached it.
  */
-export async function buildCoachContext(
-  opts: CoachPromptOptions = {},
-): Promise<ChatMessage> {
+export async function buildCoachContext(): Promise<ChatMessage> {
   const [digest, fastingManual, tags] = await Promise.all([
     buildCoachDigest(),
     activeManualFor("fasting"),
@@ -772,7 +749,6 @@ export async function buildCoachContext(
         ]
       : []),
     ...(fastingManual ? ["", ...renderActiveManual(fastingManual, "They're fasting right now")] : []),
-    ...(opts.occasion ? ["", "## This check-in", opts.occasion] : []),
   ].join("\n");
   return { role: "user", content };
 }
@@ -787,29 +763,11 @@ async function activeManualFor(trigger: "fasting"): Promise<Manual | null> {
   }
 }
 
-/**
- * A manual in full, for when its situation is on. Kept in step with the
- * Android check-in (CoachWorker.kt), which appends the same block itself.
- */
+/** A manual in full, for when its situation is on. */
 export function renderActiveManual(m: Manual, why: string): string[] {
   return [
     `## Their manual for this: ${m.title} [${m.id}]`,
     `${why}, so this is what you've worked out together for it. Hold to it, and update it when today teaches something new.`,
     m.body,
   ];
-}
-
-/**
- * Store the prompt prefix where the Android check-in worker can read it, since
- * it runs with no JavaScript alive to build one. Cheap and idempotent — call
- * it whenever the stance or the coach's memory may have moved.
- */
-export async function cacheCoachPromptPrefix(): Promise<void> {
-  try {
-    await setSetting(SETTING_KEYS.coachPromptPrefix, await buildCoachPromptPrefix());
-  } catch (e) {
-    // Only the scheduled check-in loses out, and it falls back to a plain
-    // persona; the app's own chats build the prompt live regardless.
-    console.warn("Could not cache the coach prompt prefix", e);
-  }
 }

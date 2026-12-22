@@ -813,28 +813,6 @@ export const RatingArgsSchema = z
   });
 
 /**
- * Per-trigger check-in config (see lib/coachTriggers.ts). Every field is
- * optional and clamped: a stale or partial blob should degrade to the
- * trigger's own defaults, never disable the coach outright.
- */
-export const TriggerConfigSchema = z.object({
-  enabled: z.unknown().optional().transform((v) => (typeof v === "boolean" ? v : null)),
-  hour: z
-    .unknown()
-    .optional()
-    .transform((v) =>
-      typeof v === "number" && isFinite(v) ? Math.min(23, Math.max(0, Math.round(v))) : null,
-    ),
-  threshold: z
-    .unknown()
-    .optional()
-    .transform((v) => (typeof v === "number" && isFinite(v) && v >= 0 ? v : null)),
-});
-
-/** A map of trigger key → config; unknown keys are ignored downstream. */
-export const CoachTriggersSchema = z.record(z.string(), TriggerConfigSchema).catch({});
-
-/**
  * Which finished recaps have been seen (see lib/recap.ts): the first day of
  * the last week and month whose recap was opened or dismissed. Ours, so
  * strict — the caller treats a corrupt blob as nothing seen, which at worst
@@ -849,9 +827,7 @@ export const RecapSeenSchema = z.object({
 export const StreakStateSchema = z.object({
   /**
    * The streak as last computed. Not needed by the engine — it recomputes
-   * from the diary every time — but the scheduled Android check-in has no
-   * JavaScript to recompute with, and a day-stale streak length is plenty for
-   * "this is about to break".
+   * from the diary every time; kept because stored blobs carry it.
    */
   current: nonNegInt,
   freezes: nonNegInt,
@@ -1720,16 +1696,6 @@ export function parseCommandString(raw: unknown): string {
 /** A command that answers with a count. */
 export function parseCommandCount(raw: unknown): number {
   return z.number().int().nonnegative().parse(raw);
-}
-
-/** A command that answers yes or no. */
-export function parseCommandFlag(raw: unknown): boolean {
-  return z.boolean().parse(raw);
-}
-
-/** A command that may hand back an id; anything but a non-empty string is none. */
-export function parseCommandOptionalId(raw: unknown): string | null {
-  return z.string().min(1).nullable().catch(null).parse(raw);
 }
 
 // ---------------------------------------------------------------------------

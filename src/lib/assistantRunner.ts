@@ -31,7 +31,7 @@ import {
   updateChatMessagesIf,
 } from "./db";
 import { runAssistantTurn, sanitizeChart } from "./assistant";
-import { buildCoachContext, buildCoachSystemPrompt, cacheCoachPromptPrefix } from "./coach";
+import { buildCoachContext, buildCoachSystemPrompt } from "./coach";
 import {
   answeringElsewhereUntil,
   awaitsAnswer,
@@ -444,9 +444,6 @@ function run(): void {
       inFlight = null;
       emit();
       await persist();
-      // The turn may have written to memory, which the scheduled Android
-      // check-in reads from the cached prefix rather than rebuilding.
-      void cacheCoachPromptPrefix();
     }
   })();
 }

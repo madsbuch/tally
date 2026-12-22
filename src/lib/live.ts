@@ -7,8 +7,8 @@
 //   change counter moved — a write that changed nothing doesn't count, so a
 //   screen whose load writes an unchanged value back can't wake itself up);
 // - another device's data arriving through sync ("sync-changed": anything);
-// - the app coming back to the front (anything: the Android check-in worker
-//   writes while it's away).
+// - the app coming back to the front (anything: background sync writes
+//   while it's away).
 //
 // Screens subscribe with `useTablesVersion([...tables])` — a number that
 // moves when one of them changes, for the dependency list of the effect that

@@ -12,9 +12,8 @@
 // after the column exists): the update trigger lists the columns it watches.
 // tests/sync-tracking.test.ts fails for any of these left undone.
 //
-// The SQL sticks to what Android 14's built-in SQLite (3.39) understands: the
-// Android check-in worker writes to this database with that engine, and a
-// trigger it can't parse would stop it opening the file at all.
+// The SQL sticks to what Android 14's built-in SQLite (3.39) understands:
+// a trigger that engine can't parse stops it opening the file at all.
 
 import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";

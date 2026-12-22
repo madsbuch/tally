@@ -113,8 +113,7 @@ Chromium (`tests/browser/`).
 ## Live data
 
 Screens show what's in the database now, whoever changed it: this device,
-another one through sync, or the Android check-in worker while the app was
-away. A screen that reads data subscribes to the tables it shows —
+or another one through sync, also while the app was away. A screen that reads data subscribes to the tables it shows —
 `useTablesVersion([...])` in its load effect's dependencies, or
 `onTablesChanged` (`src/lib/live.ts`) — rather than loading once. Writes
 through `db.ts` to synced tables announce themselves (only real changes,
@@ -151,20 +150,19 @@ The database is meant to sync between devices, so:
   activity id); no table uses an auto-increment integer. A new entity table
   gets its prefix in `ID_PREFIXES`; a prefix never changes once rows exist. Rows imported from an external system
   get `derivedId(table, externalKey)` so two devices importing the same record
-  agree on its id (a UUIDv8). Raw SQL inserts (Kotlin `CoachDb`, Rust, tests)
-  must supply the id themselves, spelled the same way. Kotlin and Rust have
-  their own encoder; the TS and Rust ones are pinned to the TypeID spec's
-  examples by tests, the Kotlin one isn't yet.
+  agree on its id (a UUIDv8). Raw SQL inserts (Rust, tests)
+  must supply the id themselves, spelled the same way. Rust has its own
+  encoder; it and the TS one are pinned to the TypeID spec's examples by
+  tests.
 - Ids are how the coach points at things: tools take them through
   `idArg(raw, prefix)` (which also reads the bare UUIDs and numbers old chats
   quote, and refuses another kind's id — say why with `idArgProblem`), and an
   id the coach writes in a message shows as a chip with that entity's title
   (`src/lib/entities.ts`, `components/EntityChip.tsx`). A new kind of entity
   the coach can name should get a title and a screen there.
-- Settings that belong to one device (sync bookmarks, caches, the unread
-  badge) are listed in `DEVICE_SETTING_KEYS` (`src/lib/types.ts`) and live in
-  `device_settings`; `getSetting`/`setSetting` route them. Keep the Kotlin
-  mirror in `CoachDb.kt` in step.
+- Settings that belong to one device (sync bookmarks, caches) are listed in
+  `DEVICE_SETTING_KEYS` (`src/lib/types.ts`) and live in `device_settings`;
+  `getSetting`/`setSetting` route them.
 - New photos are named by the SHA-256 of their bytes (`photos.rs`), so a
   name always means the same image; older photos keep their earlier names.
 - Every table syncs between the vault's devices (`src-tauri/src/sync/`)
@@ -175,11 +173,11 @@ The database is meant to sync between devices, so:
   that adds a column must re-create that table's triggers
   (`--retrigger <table>`), since the update trigger lists the columns it
   watches. `tests/sync-tracking.test.ts` fails for any of these left undone.
-  Trigger SQL must run on Android 14's SQLite 3.39 (the coach worker opens
-  the database with it); CI checks with `tools/sqlite-android-compat`.
+  Trigger SQL must run on Android 14's SQLite 3.39; CI checks with
+  `tools/sqlite-android-compat`.
 - Work waiting on a row (a capture to analyse, a document to read) is done
   only by the device that wrote it (`writtenHere` in `src/lib/db.ts`), and
-  check-ins and Health Connect and Garmin imports only on Android — otherwise two devices
+  Health Connect and Garmin imports only on Android — otherwise two devices
   would both do it.
 
 ## Commands

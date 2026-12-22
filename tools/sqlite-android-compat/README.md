@@ -1,8 +1,8 @@
 # sqlite-android-compat
 
 Applies every migration with SQLite 3.39 — what Android 14 (the app's minimum)
-ships, and so what the Android check-in worker opens the database with — then
-makes the writes that worker makes and checks the sync triggers recorded them.
+ships — then makes some typical writes and checks the sync triggers recorded
+them.
 
     cargo run --manifest-path tools/sqlite-android-compat/Cargo.toml -- .
 

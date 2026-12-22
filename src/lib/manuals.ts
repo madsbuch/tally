@@ -17,7 +17,6 @@
  */
 import { addManual, deleteManual, updateManual } from "./db";
 import type { ManualDraft } from "./db";
-import { cacheCoachPromptPrefix } from "./coach";
 import type { Manual, ManualAuthor, ManualTrigger } from "./types";
 import { parseRowId } from "./ids";
 import { MANUAL_TABLES, onTablesChanged } from "./live";
@@ -65,19 +64,8 @@ export function onManualsChanged(handler: () => void): () => void {
   return onTablesChanged(MANUAL_TABLES, handler);
 }
 
-/**
- * Every write goes through here: the index in the coach's prompt (and the
- * copy cached for the Android check-in) has to follow, and so does any
- * screen showing the list.
- */
-async function changed(): Promise<void> {
-  await cacheCoachPromptPrefix();
-}
-
 export async function createManual(draft: ManualDraft, by: ManualAuthor): Promise<string> {
-  const id = await addManual(draft, by);
-  await changed();
-  return id;
+  return addManual(draft, by);
 }
 
 export async function saveManual(
@@ -85,12 +73,9 @@ export async function saveManual(
   draft: ManualDraft,
   by: ManualAuthor,
 ): Promise<boolean> {
-  const ok = await updateManual(id, draft, by);
-  if (ok) await changed();
-  return ok;
+  return updateManual(id, draft, by);
 }
 
 export async function removeManual(id: string): Promise<void> {
   await deleteManual(id);
-  await changed();
 }

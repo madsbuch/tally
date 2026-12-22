@@ -20,9 +20,8 @@
 // transcripts quote ids in the earlier spellings; `idArg` reads them all.
 //
 // The same encoding lives in the migration (0041_type_ids.sql), in Rust
-// (src-tauri/src/type_id.rs, for chats split by sync) and in Kotlin
-// (CoachDb.kt, for the Android check-in). tests/ids.test.ts pins them to the
-// spec's own examples.
+// (src-tauri/src/type_id.rs, for chats split by sync). tests/ids.test.ts pins
+// them to the spec's own examples.
 // ---------------------------------------------------------------------------
 
 /**

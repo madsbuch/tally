@@ -51,14 +51,20 @@
     },
     {
       "id": "AI-3",
-      "text": "Every model response that reports its cost is recorded in a usage ledger under the feature that made it, including those of the Android check-in worker.",
-      "version": 2,
+      "text": "Every model response that reports its cost is recorded in a usage ledger under the feature that made it.",
+      "version": 3,
       "history": [
         {
           "version": 1,
           "text": "Every model request is recorded in a usage ledger under the feature that made it, including those made by the Android check-in worker.",
           "reason": "Version 1 said every request; failed requests and responses without usage are not recorded.",
           "date": "2026-11-20"
+        },
+        {
+          "version": 2,
+          "text": "Every model response that reports its cost is recorded in a usage ledger under the feature that made it, including those of the Android check-in worker.",
+          "reason": "The Android check-in worker is gone with the check-ins.",
+          "date": "2026-12-22"
         }
       ]
     },

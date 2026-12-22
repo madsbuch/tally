@@ -4,6 +4,10 @@
   "summary": "Messages the coach starts on its own, at most once a day.",
   "order": 1,
   "description": "A proactive coach that sends a message for every rule that fires gets muted, so it speaks at most once a day and only when something wins.",
+  "deprecation": {
+    "reason": "The user didn't find the daily check-ins useful. The coach now speaks only when spoken to.",
+    "date": "2026-12-22"
+  },
   "requirements": [
     {
       "id": "CHK-1",

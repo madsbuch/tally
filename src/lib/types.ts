@@ -499,16 +499,6 @@ export interface ExperimentTrial {
   updated_at: string;
 }
 
-/** A check-in the coach started (see lib/coachTriggers.ts). */
-export interface CoachRun {
-  id: string;
-  trigger_key: string;
-  /** Local day "YYYY-MM-DD". */
-  day: string;
-  created_at: string;
-  chat_id: string | null;
-}
-
 /** A saved assistant conversation (without its transcript). */
 export interface ChatSummary {
   id: string;
@@ -564,12 +554,8 @@ export const SETTING_KEYS = {
   visionModel: "vision_model",
   /** Model the coach chats with; absent/empty = the vision model (see lib/coachModel.ts). */
   coachModel: "coach_model",
-  /** Model the coach's check-ins run on; absent/empty = the coach model. */
-  checkinModel: "coach_checkin_model",
   /** How hard a thinking model may think for the coach: empty (its default), "low" or "none". */
   coachReasoning: "coach_reasoning",
-  /** Most the check-ins may spend per local day, USD; absent/empty = no cap. */
-  checkinDailyBudget: "coach_checkin_budget_usd",
   modelsCache: "models_cache",
   modelsCacheAt: "models_cache_at",
   fastDefaultHours: "fast_default_hours",
@@ -606,25 +592,6 @@ export const SETTING_KEYS = {
   streakState: "streak_state",
   /** JSON blob: what the coach is pushing for and how (see lib/coach.ts). */
   coachStance: "coach_stance",
-  /** JSON blob: which check-ins fire, when, and at what threshold. */
-  coachTriggers: "coach_triggers",
-  /**
-   * Local hour (0-23) the scheduled Android check-in wakes up at. A new key
-   * since the check-in moved to the morning, so an hour saved for the old
-   * evening close-out doesn't keep waking it at night.
-   */
-  coachCheckinHour: "coach_morning_hour",
-  /**
-   * The clock-independent half of the coach prompt, cached for the Android
-   * worker — it has no JavaScript to build one with (see lib/coach.ts).
-   */
-  coachPromptPrefix: "coach_prompt_prefix",
-  /**
-   * Id of the check-in chat the user hasn't opened yet. Written by both the
-   * in-app run and the Android worker, which is the only way the app can find
-   * out that the coach said something while it was closed.
-   */
-  coachUnreadChat: "coach_unread_chat",
   /** JSON blob: the last finished week/month whose recap was seen (see lib/recap.ts). */
   recapSeen: "recap_seen",
   /**
@@ -640,10 +607,11 @@ export const SETTING_KEYS = {
 /**
  * Settings that belong to this device rather than to the person, kept in
  * `device_settings` so they never travel to the rest of the vault: sync
- * bookmarks (each device keeps its own place in Health Connect and Garmin),
- * caches, and the state of this device's own check-in and badge.
- * `getSetting`/`setSetting` route these keys there by themselves; the list is
- * mirrored in migration 0038 and in the Android coach worker (CoachDb.kt).
+ * bookmarks (each device keeps its own place in Health Connect and Garmin)
+ * and caches. `getSetting`/`setSetting` route these keys there by themselves.
+ * Migration 0038 moved the keys of its day there, among them three of the
+ * retired coach check-ins (`coach_morning_hour`, `coach_prompt_prefix`,
+ * `coach_unread_chat`): nothing reads those now, so don't reuse the names.
  */
 export const DEVICE_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.modelsCache,
@@ -657,9 +625,6 @@ export const DEVICE_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.garminWellnessThrough,
   SETTING_KEYS.garminWellnessBackTo,
   SETTING_KEYS.garminPausedUntil,
-  SETTING_KEYS.coachCheckinHour,
-  SETTING_KEYS.coachPromptPrefix,
-  SETTING_KEYS.coachUnreadChat,
 ]);
 
 export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";

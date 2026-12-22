@@ -8,7 +8,6 @@
  */
 import { useEffect, useState } from "react";
 import { deleteCoachMemory, listCoachMemory, todayStr } from "../lib/db";
-import { cacheCoachPromptPrefix } from "../lib/coach";
 import type { CoachMemory } from "../lib/types";
 import InfoButton from "../components/InfoButton";
 import { useUp, useUpLabel } from "../lib/navigation";
@@ -96,7 +95,6 @@ export default function MemoryPage() {
   async function forget(id: string) {
     await deleteCoachMemory(id);
     setMemory(await listCoachMemory());
-    await cacheCoachPromptPrefix();
   }
 
   const radar = memory ? onItsRadar(memory) : [];
