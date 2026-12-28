@@ -163,6 +163,15 @@ describe("calories over the tracked days", () => {
     await eat("Feast", "2026-11-18T11:00:00.000Z", { calories: 3000 });
     await eat("Creatine", "2026-11-19T11:00:00.000Z", { creatine_g: 5, calories: 0 });
     expect(must((await load()).snap.calories, "week").before).toBeCloseTo(1000);
+    // Spec: BODY-26
+    await eat("Lunch", "2026-11-20T10:30:00.000Z", { calories: 500 });
+    await db.addWorkout({
+      performed_at: "2026-11-20T09:00:00.000Z", title: "Ride", description: null, calories_burned: 250,
+      duration_min: 30, photo_path: null, icon: null, avg_hr: null,
+    });
+    const items = must((await load()).snap.calories, "week").items;
+    expect(items.map((e) => [e.entry?.title, e.kcal])).toEqual([["Ride", -250], ["Lunch", 500]]);
+    expect(items[0]?.entry?.path).toStartWith("/entry/workout/workout_");
     await db.setDayIncomplete("2026-11-18", true);
     expect(must((await load()).snap.calories, "week").days).toHaveLength(1);
     await db.setDayIncomplete("2026-11-18", false);

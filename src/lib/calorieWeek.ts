@@ -20,6 +20,8 @@ export interface CalorieEvent {
   day: string;
   at: number;
   kcal: number;
+  /** The diary entry it is, for showing it; none for old supplement logs. */
+  entry?: { title: string; glyph: string; path: string };
 }
 
 export interface CalorieInput {
@@ -44,6 +46,8 @@ export interface CalorieWeek {
   target: number;
   /** Oldest first, today last. */
   days: CalorieDay[];
+  /** Today's entries in order, each with what it moved the day by: food up, exercise down. */
+  items: CalorieEvent[];
   /** The balance when today began. */
   before: number;
   /** What's still to be eaten today, if it goes as usual. */
@@ -55,7 +59,7 @@ export interface CalorieWeek {
 }
 
 /** Local midnight at the start of a day. */
-function startOf(day: string): number {
+export function startOf(day: string): number {
   const [y = 0, m = 1, d = 1] = day.split("-").map(Number);
   return new Date(y, m - 1, d).getTime();
 }
@@ -105,5 +109,9 @@ export function calorieWeek(input: CalorieInput, today: string, now: number): Ca
     balance += result;
     days.push({ day, eaten: ate, burned, result, balance });
   }
-  return { target, days, before, restOfDay, restFrom: usual == null ? "target" : "usual", tonight: balance };
+  const items = [
+    ...input.eaten.filter(on(today)),
+    ...input.burned.filter(on(today)).map((e) => ({ ...e, kcal: -e.kcal })),
+  ].sort((a, b) => a.at - b.at);
+  return { target, days, items, before, restOfDay, restFrom: usual == null ? "target" : "usual", tonight: balance };
 }

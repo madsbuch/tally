@@ -27,6 +27,7 @@ import {
   todayStr,
 } from "./db";
 import { shiftDay } from "./daystamp";
+import { entryGlyph } from "./icons";
 import { calorieWeek } from "./calorieWeek";
 import type { CalorieEvent, CalorieWeek } from "./calorieWeek";
 import { cardioMinutes, getCardioTarget, getProteinTarget, loadGoalSettings } from "./goals";
@@ -146,6 +147,8 @@ export interface Intake {
   carbs: Dose[];
   /** Calories (kcal) per entry. */
   calories: CalorieEvent[];
+  /** Calories burned per workout. */
+  burned: CalorieEvent[];
   /** Local days marked as incompletely tracked. */
   incompleteDays: Set<string>;
   /** Protein (g) per entry. */
@@ -262,6 +265,7 @@ function intakeFrom(
     alcohol: [],
     carbs: [],
     calories: [],
+    burned: [],
     incompleteDays,
     protein: [],
     cardio: [],
@@ -277,12 +281,12 @@ function intakeFrom(
     garminDays,
     garminBalance,
   };
-  const take = (iso: string, day: string, title: string, n: Nutrients, creatine: boolean) => {
+  const take = (iso: string, day: string, title: string, n: Nutrients, creatine: boolean, entry?: CalorieEvent["entry"]) => {
     out.loggedDays.add(day);
     dose(out.caffeine, iso, n.caffeine_mg);
     dose(out.alcohol, iso, n.alcohol_g);
     if (n.carbs_g != null) dose(out.carbs, iso, Math.max(0, n.carbs_g - (n.fiber_g ?? 0)));
-    if (n.calories != null && n.calories > 0) out.calories.push({ day, at: Date.parse(iso), kcal: n.calories });
+    if (n.calories != null && n.calories > 0) out.calories.push({ day, at: Date.parse(iso), kcal: n.calories, ...(entry && { entry }) });
     dose(out.protein, iso, n.protein_g);
     if (creatine) add(out.creatineByDay, day, n.creatine_g);
     add(out.vitaminDByDay, day, n.vitamin_d_ug);
@@ -291,7 +295,11 @@ function intakeFrom(
     }
   };
   for (const e of entries) {
-    take(e.eaten_at, e.day ?? todayStr(new Date(e.eaten_at)), e.title, e.nutrients, isCreatineSupplement(e));
+    take(e.eaten_at, e.day ?? todayStr(new Date(e.eaten_at)), e.title, e.nutrients, isCreatineSupplement(e), {
+      title: e.title,
+      glyph: entryGlyph(e.icon, e.title, "meal"),
+      path: `/entry/meal/${e.id}`,
+    });
   }
   for (const l of supplementLogs) {
     const n: Nutrients = {};
@@ -303,6 +311,13 @@ function intakeFrom(
   }
   for (const w of workouts) {
     dose(out.cardio, w.performed_at, cardioMinutes([w]));
+    const day = w.day ?? todayStr(new Date(w.performed_at));
+    out.burned.push({
+      day,
+      at: Date.parse(w.performed_at),
+      kcal: w.calories_burned,
+      entry: { title: w.title, glyph: entryGlyph(w.icon, w.title, "workout"), path: `/entry/workout/${w.id}` },
+    });
     out.workouts.push({
       at: Date.parse(w.performed_at),
       durationMin: w.duration_min,
@@ -310,7 +325,7 @@ function intakeFrom(
       zone2Min: w.zone2_min,
       garminLoad: garmin.get(w.id)?.load ?? null,
       focus: garmin.get(w.id)?.focus ?? null,
-      day: w.day ?? todayStr(new Date(w.performed_at)),
+      day,
     });
   }
   const nights = new Map<string, Night>();
@@ -943,7 +958,7 @@ function caloriesOf(intake: Intake, profile: BodyProfile, day: string, atMs: num
   return calorieWeek(
     {
       eaten: intake.calories,
-      burned: intake.workouts.map((w) => ({ day: w.day, at: w.at, kcal: w.kcal ?? 0 })),
+      burned: intake.burned,
       tracked: (d) => (eatenOn.has(d) || intake.fastedDays.has(d)) && !intake.incompleteDays.has(d),
       target: profile.calorieTarget,
     },

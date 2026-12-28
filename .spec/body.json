@@ -103,7 +103,8 @@
         "#BODY-22",
         "#BODY-23",
         "#BODY-24",
-        "#BODY-25"
+        "#BODY-25",
+        "#BODY-26"
       ]
     }
   ],
@@ -322,6 +323,10 @@
     {
       "id": "BODY-25",
       "text": "The balance is given as under or over, never as calories left to eat."
+    },
+    {
+      "id": "BODY-26",
+      "text": "The calorie card has two views. Today, shown first, moves by each diary entry at its time, food up and exercise down, against the base daily target, and lists the entries, each opening on a tap. Week shows the balance with one point a day."
     }
   ],
   "related": [
