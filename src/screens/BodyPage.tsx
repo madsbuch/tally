@@ -1,7 +1,7 @@
 /**
  * The Body tab: what's in you right now, then fasting.
  *
- * Caffeine and alcohol get a curve — where the day's doses have taken you and
+ * Caffeine, food being digested and alcohol get a curve — where the day's doses have taken you and
  * where they'll take you if nothing else goes in — because the question
  * people bring is about the future: when can I sleep, when is it out of me.
  * Creatine and vitamin D move over weeks, so they get a store instead: how
@@ -68,8 +68,18 @@ import {
 import FastingSection from "./FastingSection";
 import WhatIf from "../components/WhatIf";
 import NightsCard from "../components/NightsCard";
+import DigestionCard from "../components/DigestionCard";
 import AskCoach from "../components/AskCoach";
-import { DEFAULT_CUP_MG, lastCup, nextBedtime, planOutcome, usualCupMg } from "../lib/bodyPlan";
+import {
+  DEFAULT_CUP_MG,
+  DEFAULT_MEAL_KCAL,
+  lastCup,
+  lastMeal,
+  nextBedtime,
+  planOutcome,
+  usualCupMg,
+  usualMealKcal,
+} from "../lib/bodyPlan";
 import type { LastCup, PlanItem } from "../lib/bodyPlan";
 import { nightPatterns } from "../lib/bodyNights";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
@@ -141,7 +151,9 @@ export default function BodyPage() {
     if (!intake || !profile) return null;
     const bedAt = nextBedtime(intake.nights, now);
     const cupMg = usualCupMg(intake, now);
-    return { bedAt, cupMg, cup: bedAt == null ? null : lastCup(intake, profile, now, cupMg, bedAt) };
+    const mealKcal = usualMealKcal(intake, now);
+    const meal = bedAt == null ? null : lastMeal(intake, now, mealKcal, bedAt);
+    return { bedAt, cupMg, mealKcal, meal, cup: bedAt == null ? null : lastCup(intake, profile, now, cupMg, bedAt) };
   }, [intake, profile, now]);
   const plan = useMemo(
     () =>
@@ -188,6 +200,7 @@ export default function BodyPage() {
             snap={snap}
             bedAt={ahead?.bedAt ?? null}
             cupMg={ahead?.cupMg ?? DEFAULT_CUP_MG}
+            mealKcal={ahead?.mealKcal ?? DEFAULT_MEAL_KCAL}
           />
 
           <div className="card level-card">
@@ -249,6 +262,8 @@ export default function BodyPage() {
               plan={plan?.caffeine}
             />
           </div>
+
+          <DigestionCard snap={snap} meal={ahead?.meal ?? null} plan={plan?.digestion} />
 
           <div className="card level-card">
             <div className="level-head">

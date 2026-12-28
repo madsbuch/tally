@@ -8,6 +8,7 @@ const db = await import("../src/lib/db");
 const body = await import("../src/lib/body");
 const plan = await import("../src/lib/bodyPlan");
 const nights = await import("../src/lib/bodyNights");
+const model = await import("../src/lib/bodyModel");
 const models = await import("../src/lib/storeModels");
 const { shiftDay } = await import("../src/lib/daystamp");
 const { newId } = await import("../src/lib/ids");
@@ -76,7 +77,9 @@ describe("what if", () => {
     const run = plan.planOutcome(intake, profile, snap, [{ id: 1, kind: "run", amount: 60, at: NOW + HOUR }], null);
     const g = must(run.glycogen, "glycogen");
     expect(must(g.muscleAfterRun, "after")).toBeLessThan(must(g.muscleBefore, "before"));
-    const meal = plan.planOutcome(intake, profile, snap, [{ id: 1, kind: "meal", amount: 150, at: NOW }], null);
+    // No meals to go by, so the planned one has an ordinary meal's carbs: 150 g.
+    const plain = { ...intake, calories: [], carbs: [] };
+    const meal = plan.planOutcome(plain, profile, snap, [{ id: 1, kind: "meal", amount: 1500, at: NOW }], null);
     const last = (pts: { amount: number }[]) => must(pts[pts.length - 1], "last").amount;
     expect(last(must(meal.glycogen, "glycogen").series)).toBeGreaterThan(last(snap.glycogen.curve.series));
     const drink = plan.planOutcome(intake, profile, snap, [{ id: 1, kind: "drink", amount: 2, at: NOW }], null);
@@ -134,6 +137,47 @@ describe("your nights", () => {
   test("few nights or a noisy difference isn't called one", () => {
     expect(nights.compareNights([10, 10, 10, 10], [90, 90, 90, 90, 90]).verdict).toBe("few");
     expect(nights.compareNights([40, 90, 60, 100, 55], [50, 95, 70, 105, 60]).verdict).toBe("same");
+  });
+});
+
+describe("digestion", () => {
+  // Spec: BODY-20
+  test("clears at a steady rate, so twice the food takes twice as long", () => {
+    expect(model.digestingAt([{ at: 0, amount: 600 }], [0, 2 * HOUR, 4 * HOUR, 9 * HOUR])).toEqual([600, 300, 0, 0]);
+    expect(model.digestedBy([{ at: 0, amount: 600 }], 0)).toBe(4 * HOUR);
+    expect(model.digestedBy([{ at: 0, amount: 1200 }], 0)).toBe(8 * HOUR);
+    // A meal on top of one still going waits its turn.
+    expect(model.digestedBy([{ at: 2 * HOUR, amount: 300 }, { at: 0, amount: 600 }], 0)).toBe(6 * HOUR);
+  });
+
+  // Spec: BODY-8
+  // Spec: BODY-20
+  // Spec: BODY-21
+  test("the last meal is clear by bed, and a later one isn't", async () => {
+    await eat("Brunch", "2026-11-20T10:00:00.000Z", { calories: 740, carbs_g: 31 });
+    const { intake, profile, snap } = await load();
+    expect(snap.digestion.now).toBeCloseTo(590);
+    expect(snap.digestion.clearAt).toBeCloseTo(NOW + (590 / 150) * HOUR, -1);
+    const bed = NOW + 11 * HOUR;
+    const meal = plan.lastMeal(intake, NOW, 600, bed);
+    const at = must(meal.at, "a time");
+    expect(at).toBe(bed - 4 * HOUR);
+    const left = (kcal: number, t: number) =>
+      must(plan.planOutcome(intake, profile, snap, [{ id: 1, kind: "meal", amount: kcal, at: t }], bed).digestion?.atBedKcal, "kcal");
+    expect(left(600, at)).toBeCloseTo(0);
+    expect(left(600, at + HOUR)).toBeCloseTo(150);
+
+    // Too late for a whole one: what still fits now does.
+    const soon = NOW + 5 * HOUR;
+    const late = plan.lastMeal(intake, NOW, 600, soon);
+    expect(late.at).toBeNull();
+    expect(late.roomNow).toBeCloseTo(750 - 590);
+  });
+
+  test("a usual meal is the middle of the logged ones, snacks aside", async () => {
+    const { intake } = await load();
+    expect(plan.usualMealKcal(intake, NOW)).toBe(500);
+    expect(plan.usualMealKcal({ ...intake, calories: [] }, NOW)).toBe(600);
   });
 });
 

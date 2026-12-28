@@ -56,6 +56,9 @@ import {
   creatineDaysTo,
   creatineDaysUntilBelow,
   creatineStore,
+  digestedBy,
+  digestingAt,
+  digestionSeries,
   levelAt,
   promille,
   simulate,
@@ -141,6 +144,8 @@ export interface Intake {
   alcohol: Dose[];
   /** Net carbs (g) per entry, for glycogen. */
   carbs: Dose[];
+  /** Calories (kcal) per entry, for digestion. */
+  calories: Dose[];
   /** Protein (g) per entry. */
   protein: Dose[];
   /** Minutes per workout that counts as cardio. */
@@ -253,6 +258,7 @@ function intakeFrom(
     caffeine: [],
     alcohol: [],
     carbs: [],
+    calories: [],
     protein: [],
     cardio: [],
     creatineByDay: new Map(),
@@ -272,6 +278,7 @@ function intakeFrom(
     dose(out.caffeine, iso, n.caffeine_mg);
     dose(out.alcohol, iso, n.alcohol_g);
     if (n.carbs_g != null) dose(out.carbs, iso, Math.max(0, n.carbs_g - (n.fiber_g ?? 0)));
+    dose(out.calories, iso, n.calories);
     dose(out.protein, iso, n.protein_g);
     if (creatine) add(out.creatineByDay, day, n.creatine_g);
     add(out.vitaminDByDay, day, n.vitamin_d_ug);
@@ -625,6 +632,11 @@ export interface BodySnapshot {
     /** When it's all cleared; `at` when there's none. */
     goneAt: number | null;
   };
+  /** Calories still being digested, kcal. */
+  digestion: HourlyLevel & {
+    /** When it's all cleared; `at` when it is. */
+    clearAt: number;
+  };
   /** The day's protein goal as a store, g. */
   protein: HourlyLevel & GoalStore;
   /** The week's cardio goal as a store, minutes; `series` is one a day. */
@@ -812,6 +824,8 @@ export function snapshotOf(
   const aDoses = recentDoses(intake.alcohol, atMs);
   const alcoholNow = levelAt(aDoses, ak, atMs);
 
+  const meals = recentDoses(intake.calories, atMs);
+
   const day = todayStr(new Date(atMs));
   const creatineDays = daily(intake.creatineByDay, day, STORE_DAYS);
   const creatine = creatineStore(creatineDays, profile.weightKg);
@@ -845,6 +859,14 @@ export function snapshotOf(
       promille: promille(alcoholNow, profile.weightKg),
       // "Gone" is under a tenth of a gram, not exactly zero.
       goneAt: whenBelow(aDoses, ak, 0.1, atMs),
+    },
+    digestion: {
+      now: digestingAt(meals, [atMs])[0] ?? 0,
+      series: digestionSeries(meals, from, to),
+      doses: inWindow(meals),
+      from,
+      to,
+      clearAt: digestedBy(meals, atMs),
     },
     protein: proteinOf(intake, profile, atMs, from, to),
     cardio: cardioOf(intake, profile, atMs),

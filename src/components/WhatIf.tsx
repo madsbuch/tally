@@ -49,6 +49,20 @@ function linesOf(plan: PlanOutcome, snap: BodySnapshot, bedAt: number | null): L
       warn: late,
     });
   }
+  const d = plan.digestion;
+  if (d) {
+    const left = d.atBedKcal != null && d.atBedKcal >= 1;
+    const before = snap.digestion.clearAt;
+    out.push({
+      glyph: "🍝",
+      text:
+        `Digested at ${clockDay(d.clearAt, now)}` +
+        (before > now ? ` instead of ${clockDay(before, now)}` : "") +
+        (left ? `, with ${Math.round(d.atBedKcal ?? 0)} kcal to go at bedtime` : "") +
+        ".",
+      warn: left,
+    });
+  }
   const a = plan.alcohol;
   if (a) {
     const left = a.atBedG != null && a.atBedG >= 1 ? a.atBedG / GRAMS_PER_DRINK : 0;
@@ -104,6 +118,7 @@ export default function WhatIf({
   snap,
   bedAt,
   cupMg,
+  mealKcal,
 }: {
   items: PlanItem[];
   onChange: (next: PlanItem[]) => void;
@@ -112,6 +127,8 @@ export default function WhatIf({
   bedAt: number | null;
   /** What a new coffee starts at. */
   cupMg: number;
+  /** What a new meal starts at. */
+  mealKcal: number;
 }) {
   const now = snap.at;
   const patch = (id: number, p: Partial<PlanItem>) => onChange(items.map((i) => (i.id === id ? { ...i, ...p } : i)));
@@ -121,7 +138,7 @@ export default function WhatIf({
       {
         id: Math.max(0, ...items.map((i) => i.id)) + 1,
         kind,
-        amount: kind === "coffee" ? cupMg : PLAN_KINDS[kind].initial,
+        amount: kind === "coffee" ? cupMg : kind === "meal" ? mealKcal : PLAN_KINDS[kind].initial,
         at: now,
       },
     ]);
@@ -139,8 +156,8 @@ export default function WhatIf({
               without it.
             </p>
             <p>
-              A coffee starts at your usual cup, a meal is its carbs, and a run is
-              one at an ordinary pace. Nothing here is logged, and it&apos;s gone when
+              A coffee starts at your usual cup and a meal at your usual size, with the
+              carbs your food usually has. A run is one at an ordinary pace. Nothing here is logged, and it&apos;s gone when
               you leave the page.
             </p>
           </InfoButton>

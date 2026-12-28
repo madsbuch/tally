@@ -47,7 +47,7 @@ import { CARDIO_SHOWN_DAYS, DAY_MS, SLEEP_SHOWN_NIGHTS } from "../lib/body";
 
 type Snap = BodySnapshot;
 
-function Head({
+export function Head({
   title,
   info,
   value,

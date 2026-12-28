@@ -9,11 +9,15 @@
 import {
   CAFFEINE_SLEEP_MG,
   DAY_MS,
+  DIGESTION_KCAL_PER_H,
   DEFAULT_WEIGHT_KG,
   GRAMS_PER_DRINK,
   HOUR_MS,
   alcoholKinetics,
   caffeineKinetics,
+  digestedBy,
+  digestingAt,
+  digestionSeries,
   levelAt,
   simulate,
   whenBelow,
@@ -55,10 +59,13 @@ export interface PlanKindDef {
 /** A cup, when the diary has none to go by, mg. */
 export const DEFAULT_CUP_MG = 90;
 
+/** A meal, when the diary has none to go by, kcal. */
+export const DEFAULT_MEAL_KCAL = 600;
+
 export const PLAN_KINDS: Record<PlanKind, PlanKindDef> = {
   coffee: { kind: "coffee", glyph: "☕", label: "Coffee", unit: "mg caffeine", step: 10, min: 10, max: 400, initial: DEFAULT_CUP_MG },
   drink: { kind: "drink", glyph: "🍷", label: "Drink", unit: "drinks", step: 1, min: 1, max: 12, initial: 1 },
-  meal: { kind: "meal", glyph: "🍝", label: "Meal", unit: "g carbs", step: 10, min: 10, max: 250, initial: 60 },
+  meal: { kind: "meal", glyph: "🍝", label: "Meal", unit: "kcal", step: 50, min: 50, max: 2500, initial: DEFAULT_MEAL_KCAL },
   run: { kind: "run", glyph: "🏃", label: "Run", unit: "min", step: 5, min: 10, max: 240, initial: 40 },
 };
 export const PLAN_KIND_LIST: readonly PlanKindDef[] = [PLAN_KINDS.coffee, PLAN_KINDS.drink, PLAN_KINDS.meal, PLAN_KINDS.run];
@@ -73,6 +80,13 @@ export function runBurn(minutes: number, at: number, weightKg = DEFAULT_WEIGHT_K
 export interface PlanOutcome {
   caffeine: { series: Point[]; doses: Dose[]; belowSleepAt: number | null; atBedMg: number | null } | null;
   alcohol: { series: Point[]; doses: Dose[]; goneAt: number | null; atBedG: number | null } | null;
+  digestion: {
+    series: Point[];
+    doses: Dose[];
+    clearAt: number;
+    /** kcal still being digested at bedtime. */
+    atBedKcal: number | null;
+  } | null;
   glycogen: {
     /** Liver, %. */
     series: Point[];
@@ -117,6 +131,7 @@ export function planOutcome(
   const coffee = doses("coffee");
   const drinks = doses("drink", GRAMS_PER_DRINK);
   const meals = doses("meal");
+  const carbs = doses("meal", carbsPerKcal(intake, now));
   const runs = of("run").map((i) => runBurn(i.amount, i.at, profile.weightKg));
 
   let caffeine: PlanOutcome["caffeine"] = null;
@@ -143,26 +158,37 @@ export function planOutcome(
     };
   }
 
+  let digestion: PlanOutcome["digestion"] = null;
+  if (meals.length > 0) {
+    const all = [...recentDoses(intake.calories, now), ...meals];
+    digestion = {
+      series: digestionSeries(all, now, snap.digestion.to),
+      doses: meals,
+      clearAt: digestedBy(all, now),
+      atBedKcal: bedAt == null ? null : (digestingAt(all, [bedAt])[0] ?? 0),
+    };
+  }
+
   let glycogen: PlanOutcome["glycogen"] = null;
   if (meals.length > 0 || runs.length > 0) {
-    const g = glycogenOf(intake, profile, now, { carbs: meals, workouts: runs });
+    const g = glycogenOf(intake, profile, now, { carbs, workouts: runs });
     const line = LIVER_KETOSIS * 100;
     const runEnd = runs.length > 0 ? Math.max(...runs.map((r) => r.at + (r.durationMin ?? 0) * 60_000)) : null;
     const muscleAt = (pts: Point[], t: number) => pts.find((p) => p.t >= t)?.amount ?? null;
     glycogen = {
       series: g.curve.series.filter((p) => p.t >= now),
-      doses: meals,
+      doses: carbs,
       lowFrom: staysBelowFrom(g.curve.series, line, now),
       lowFromBefore: staysBelowFrom(snap.glycogen.curve.series, line, now),
       muscleAfterRun: runEnd == null ? null : muscleAt(g.muscleCurve, runEnd),
       muscleBefore: runEnd == null ? null : muscleAt(snap.glycogen.muscleCurve, runEnd),
     };
   }
-  return { caffeine, alcohol, glycogen };
+  return { caffeine, alcohol, digestion, glycogen };
 }
 
 // ---------------------------------------------------------------------------
-// Bedtime and the last cup
+// Bedtime, the last cup and the last meal
 // ---------------------------------------------------------------------------
 
 function median(values: number[]): number | null {
@@ -239,4 +265,43 @@ export function lastCup(intake: Intake, profile: BodyProfile, now: number, mg: n
     at = t;
   }
   return { mg, bedAt, at };
+}
+
+/** Under this it's a snack, not a meal. */
+const MEAL_MIN_KCAL = 300;
+const MEAL_WINDOW_DAYS = 60;
+/** Net carbs, g per kcal, of an ordinary mixed meal: 40% of its energy. */
+const DEFAULT_CARBS_PER_KCAL = 0.1;
+
+const inMealWindow = (doses: Dose[], now: number) =>
+  doses.filter((d) => d.at <= now && d.at > now - MEAL_WINDOW_DAYS * DAY_MS);
+const total = (doses: Dose[]) => doses.reduce((sum, d) => sum + d.amount, 0);
+
+/** This person's usual meal, kcal: the median of the meals they logged. */
+export function usualMealKcal(intake: Intake, now: number): number {
+  const meals = inMealWindow(intake.calories, now).filter((d) => d.amount >= MEAL_MIN_KCAL);
+  return Math.round((median(meals.map((d) => d.amount)) ?? DEFAULT_MEAL_KCAL) / 50) * 50;
+}
+
+/** Net carbs that come with a kcal of what this person eats, g. */
+function carbsPerKcal(intake: Intake, now: number): number {
+  const kcal = total(inMealWindow(intake.calories, now));
+  return kcal > 0 ? total(inMealWindow(intake.carbs, now)) / kcal : DEFAULT_CARBS_PER_KCAL;
+}
+
+export interface LastMeal {
+  kcal: number;
+  bedAt: number;
+  /** Latest time for it; null when even one now wouldn't be cleared by bed. */
+  at: number | null;
+  /** The most that can be eaten now and be cleared by bed, kcal. */
+  roomNow: number;
+}
+
+// Spec: BODY-21
+/** The latest a `kcal` meal can be eaten and be digested by `bedAt`. */
+export function lastMeal(intake: Intake, now: number, kcal: number, bedAt: number): LastMeal {
+  const left = digestingAt(recentDoses(intake.calories, now), [now])[0] ?? 0;
+  const roomNow = Math.max(0, ((bedAt - now) / HOUR_MS) * DIGESTION_KCAL_PER_H - left);
+  return { kcal, bedAt, roomNow, at: roomNow < kcal ? null : bedAt - (kcal / DIGESTION_KCAL_PER_H) * HOUR_MS };
 }

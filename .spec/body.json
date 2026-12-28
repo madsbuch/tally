@@ -73,6 +73,17 @@
         "#BODY-16",
         "#BODY-19"
       ]
+    },
+    {
+      "id": "US-19",
+      "as": "someone who wants to eat less",
+      "want": "to see how long what I eat takes to clear, as I do with caffeine",
+      "soThat": "a smaller or earlier meal is something I gain from and not something I go without",
+      "requirements": [
+        "#BODY-20",
+        "#BODY-21",
+        "#BODY-8"
+      ]
     }
   ],
   "requirements": [
@@ -142,7 +153,16 @@
     },
     {
       "id": "BODY-8",
-      "text": "The user can add a coffee, a drink, a meal or a run at a time up to `body.plan-ahead` ahead, and the caffeine, alcohol and glycogen curves show the course with it next to the course without."
+      "text": "The user can add a coffee, a drink, a meal (by its calories) or a run at a time up to `body.plan-ahead` ahead, and the caffeine, digestion, alcohol and glycogen curves show the course with it next to the course without.",
+      "history": [
+        {
+          "version": 1,
+          "text": "The user can add a coffee, a drink, a meal or a run at a time up to `body.plan-ahead` ahead, and the caffeine, alcohol and glycogen curves show the course with it next to the course without.",
+          "reason": "There is a digestion curve now, and a meal is tried out by its calories.",
+          "date": "2026-12-28"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "BODY-9",
@@ -232,6 +252,14 @@
     {
       "id": "BODY-17",
       "text": "Where vitamin D, omega-3, ferritin or a vitamin reserve is low, or vitamin D is heading there, the Body tab has a button that starts a coach conversation about it."
+    },
+    {
+      "id": "BODY-20",
+      "text": "The Body tab shows how many of the logged calories are still being digested, cleared at a steady `body.digestion-rate` whatever the amount, and when they are all cleared."
+    },
+    {
+      "id": "BODY-21",
+      "text": "It says the latest time a usual meal can be eaten and be cleared by the usual bedtime; when that has passed, it says how much can still be eaten now and be cleared by then."
     }
   ],
   "related": [
@@ -291,6 +319,12 @@
         "reason": "Only BODY-13 used it.",
         "date": "2026-12-28"
       }
+    },
+    {
+      "id": "body.digestion-rate",
+      "type": "number",
+      "value": 150,
+      "unit": "kcal per hour"
     }
   ]
 }
