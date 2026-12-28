@@ -206,7 +206,13 @@ describe("goals as stores", () => {
     const { cardio } = (await load()).snap;
     expect(cardio.goal).toBe(300);
     expect(cardio.now).toBeCloseTo(300 + 70 - (300 / 7) * 1.5);
-    expect(cardio.needToday).toBe(0);
-    expect(must(cardio.aboveUntil, "sinks to the baseline")).toBeGreaterThan(NOW);
+    // Two days spend 600/7 minutes; the run covered 70 of them.
+    expect(cardio.needToday).toBeCloseTo(600 / 7 - 70);
+    expect(cardio.fromBefore).toBe(0);
+
+    await run("2026-11-20T08:00:00.000Z", 140, 60);
+    const more = (await load()).snap.cardio;
+    expect(more.needToday).toBe(0);
+    expect(must(more.aboveUntil, "sinks to the baseline")).toBeGreaterThan(NOW);
   });
 });
