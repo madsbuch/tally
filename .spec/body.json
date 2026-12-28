@@ -255,8 +255,8 @@
     },
     {
       "id": "BODY-16",
-      "text": "The protein and cardio stores never go below empty. Each says how much more today ends the day on its baseline; or, when nothing more is needed today, until when it stays above the baseline.",
-      "version": 3,
+      "text": "The protein and cardio stores never go below empty. Their cards show the level against the baseline, and don't say how much more is needed.",
+      "version": 4,
       "history": [
         {
           "version": 1,
@@ -268,6 +268,12 @@
           "version": 2,
           "text": "The protein and cardio stores never go below empty. Each says how much more today ends the day on its baseline, and how much of that is left over from earlier days; or, when nothing more is needed today, until when it stays above the baseline.",
           "reason": "The part left over from earlier days made no sense beside a curve that had been flat at empty: the card gives one amount.",
+          "date": "2026-12-28"
+        },
+        {
+          "version": 3,
+          "text": "The protein and cardio stores never go below empty. Each says how much more today ends the day on its baseline; or, when nothing more is needed today, until when it stays above the baseline.",
+          "reason": "The amount didn't add up for the user, who wants the text gone for now.",
           "date": "2026-12-28"
         }
       ]

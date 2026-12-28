@@ -5,8 +5,7 @@
  * lib/body.ts; the models and their sources are in lib/storeModels.ts.
  */
 import type { ReactNode } from "react";
-import type { BodySnapshot, GoalStore } from "../lib/body";
-import { todayStr } from "../lib/db";
+import type { BodySnapshot } from "../lib/body";
 import {
   BETA_ALANINE,
   BETA_ALANINE_WORKING,
@@ -96,13 +95,6 @@ export function LabLink() {
 // Stores
 // ---------------------------------------------------------------------------
 
-/** What it takes to end the day on a goal store's baseline, or how long it stays above. */
-function goalCaption(s: GoalStore, unit: string, when: (ms: number) => string): string {
-  const need = Math.round(s.needToday);
-  if (need < 1) return s.aboveUntil == null ? "On the baseline." : `Nothing more needed today. Above the baseline until ${when(s.aboveUntil)}.`;
-  return `${need} ${unit} more today gets you to the baseline.`;
-}
-
 // Spec: BODY-14
 // Spec: BODY-16
 export function ProteinCard({ snap }: { snap: Snap }) {
@@ -134,9 +126,6 @@ export function ProteinCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <div className="muted small level-caption">
-        {goalCaption(p, "g", (ms) => clockDay(ms, snap.at))}
-      </div>
       <LevelCurve
         level={{ ...p, doses: p.doses.filter((d) => d.amount >= PROTEIN_MARK_G) }}
         now={snap.at}
@@ -185,9 +174,6 @@ export function CardioCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <div className="muted small level-caption">
-        {goalCaption(c, "min", (ms) => (ms - snap.at < DAY_MS ? clockDay(ms, snap.at) : dayLabel(todayStr(new Date(ms)))))}
-      </div>
       <StoreBar
         fraction={c.now / (c.goal * GOAL_STORE_ROOM)}
         series={c.series}
