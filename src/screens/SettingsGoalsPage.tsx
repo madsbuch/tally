@@ -232,7 +232,7 @@ export default function SettingsGoalsPage() {
             )}
           </div>
           <p className="muted small" style={{ margin: "8px 2px 0" }}>
-            The Keto card on the Nutrients page tracks net carbs (carbs − fiber)
+            The Keto card on the Summary page tracks net carbs (carbs − fiber)
             against this budget. Strict keto is usually 20–25 g, relaxed low-carb
             up to 50 g.
           </p>

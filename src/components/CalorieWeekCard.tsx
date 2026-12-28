@@ -59,7 +59,7 @@ function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
           <path d={line} className="level-line" vectorEffect="non-scaling-stroke" />
           <path d={ahead} className="level-line-future" vectorEffect="non-scaling-stroke" />
         </svg>
-        <span className="level-threshold-label day-limit" style={{ top: `calc(${(limit / H) * 100}% - 15px)` }}>
+        <span className="level-threshold-label day-limit" style={{ top: `calc(${(limit / H) * 100}% ${week.before > 0 ? "+ 3px" : "- 15px"})` }}>
           {week.target.toLocaleString()} a day
         </span>
         <span className="level-dot" style={{ left: `${(x(now) / W) * 100}%`, top: `${(y(week.now) / H) * 100}%` }} />
@@ -153,7 +153,7 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
 
 /** Where the day ends if the rest of it goes as usual; how that's worked out is behind the ⓘ. */
 function tonightCaption(week: CalorieWeek): string {
-  return week.usualRest == null ? "" : `Usually ${side(week.tonight + week.usualRest)} by midnight.`;
+  return week.usualRest == null ? "" : `Eat as usual and you'll be ${side(week.tonight + week.usualRest)} at midnight.`;
 }
 
 // Spec: BODY-22
@@ -171,38 +171,31 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
       <Head
         title="🍽️ Calories"
         value={week ? fmt(week.now) : ""}
-        unit={week ? ` ${round10(week.now) > 0 ? "over" : "under"} now` : ""}
+        unit={!week ? "" : round10(week.now) === 0 ? " kcal" : ` ${week.now > 0 ? "over" : "under"} now`}
         info={
           <>
             <p>
-              <b>Today</b>: the last stretch of the week, close up. Your daily
-              target is spread over 24 hours as the rate you burn, so the line
-              falls by itself{week ? `, ${Math.round(week.burnPerHour)} kcal an hour` : ""}. Food moves it up and
-              exercise down. The dashed part is where it goes if you eat nothing
-              more. &ldquo;Usually&rdquo; adds what you tend to eat after this
-              time of day, from your last four weeks.
+              Food moves the balance up and exercise moves it down. Your daily
+              target{week ? `, ${target} kcal,` : ""} comes off evenly over 24 hours
+              {week ? `, ${Math.round(week.burnPerHour)} an hour` : ""}. On the dotted line you&apos;re averaging your
+              target; under it, less. So a light Monday or a long run makes room
+              for the weekend.
             </p>
             <p>
-              <b>Week</b>: your last days, up to {CALORIE_WINDOW_DAYS}, as one balance. Food
-              moves it up, exercise moves it down, and every day takes your
-              daily target{week ? `, ${target} kcal,` : ""} off. On the dotted
-              line you&apos;re averaging the target; under it, less.
-            </p>
-            <p>
-              So a light Monday or a long run makes room for the weekend. The
-              number under each day is what that day did to the balance.
-            </p>
-            <p>
-              The big number is where you are now, the same in both views. It
-              looks its best in the morning, after a night of burning and no
-              food.
-            </p>
-            <p>Tap a chart, or slide along it, to read a value.</p>
-            <p>
-              It goes back up to {CALORIE_WINDOW_DAYS} days and stops at the first
+              It goes back up to {CALORIE_WINDOW_DAYS} days and stops at the last
               incomplete one: marked with &ldquo;Incomplete tracking&rdquo; in the
-              Diary, or with nothing logged (unless you fasted all day). Workouts
-              count by their recorded calories.
+              Diary, or with nothing logged (unless you fasted all day).
+            </p>
+            <p>
+              <b>Today</b> starts where those days left you at midnight.{" "}
+              <b>Week</b> has a point a day; the number under each is what that
+              day did. The dashed part is where it goes with nothing more eaten.
+              &ldquo;As usual&rdquo; is what you tend to eat after this time of
+              day, from your last four weeks.
+            </p>
+            <p>
+              The number is lowest in the morning, after a night of burning and
+              no food. Tap a chart, or slide along it, to read a value.
             </p>
           </>
         }
@@ -213,6 +206,8 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
           <div className="muted small level-caption day-caption">{tonightCaption(week)}</div>
           {zoom === 1 ? <DayCurve week={week} now={snap.at} /> : <WeekCurve week={week} />}
         </>
+      ) : snap.profile.calorieTarget != null ? (
+        <div className="muted small level-caption">Today is marked as incomplete tracking.</div>
       ) : (
         <>
           <div className="muted small level-caption">Set a daily calorie target to see your week against it.</div>

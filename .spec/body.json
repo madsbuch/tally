@@ -332,7 +332,7 @@
     },
     {
       "id": "BODY-23",
-      "text": "A past day is completely tracked when it has calories logged, or nothing logged and a fast covering the whole day, and isn't marked as incompletely tracked. Counting back from today, the calorie balance stops at the first day that isn't: that day and everything before it are left out.",
+      "text": "A past day is completely tracked when it has calories logged, or nothing logged and a fast covering the whole day, and isn't marked as incompletely tracked. Counting back from today, the calorie balance stops at the first day that isn't: that day and everything before it are left out. With today marked as incompletely tracked there is no balance to show, and the card says so.",
       "history": [
         {
           "version": 1,
@@ -351,9 +351,15 @@
           "text": "A past day counts towards the calorie balance when it has calories logged, or nothing logged and a fast covering the whole day, unless it is marked as incompletely tracked; however little is logged, only that mark leaves it out. Other days are left out, with their workouts, and so is any day more than `body.calorie-lookback` ago.",
           "reason": "The user wants the run of days to end at the last incomplete day, not to skip it and carry on with older days.",
           "date": "2026-12-28"
+        },
+        {
+          "version": 4,
+          "text": "A past day is completely tracked when it has calories logged, or nothing logged and a fast covering the whole day, and isn't marked as incompletely tracked. Counting back from today, the calorie balance stops at the first day that isn't: that day and everything before it are left out.",
+          "reason": "Today itself can be marked as incomplete, and then the balance would show a day of barely eating.",
+          "date": "2026-12-28"
         }
       ],
-      "version": 4
+      "version": 5
     },
     {
       "id": "BODY-24",

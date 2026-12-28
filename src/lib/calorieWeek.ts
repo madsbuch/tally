@@ -1,8 +1,9 @@
 /**
  * Calories as a running balance over the last tracked days: what was eaten
  * pushes it up, exercise pulls it down, and each day takes the daily target
- * off, evenly by the hour, as the rate they burn it. At 0 the days average the target; under it is where to be. So a
- * light Monday and a long run make room for the weekend.
+ * off, evenly by the hour, as the rate they burn it. At 0 the days average
+ * the target; under it is where to be. So a light Monday and a long run make
+ * room for the weekend.
  */
 import { DAY_MS } from "./bodyModel";
 import { shiftDay } from "./daystamp";

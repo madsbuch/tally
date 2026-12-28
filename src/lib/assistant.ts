@@ -1441,7 +1441,9 @@ export async function executeAssistantTool(
               days: week.days.map((d) => `${d.day}: ${round(d.result, 0)}`),
               shown_as_usually_by_midnight: week.usualRest == null ? undefined : round(week.tonight + week.usualRest, 0),
             })
-          : "no calorie target set, so no chart",
+          : b.profile.calorieTarget == null
+            ? "no calorie target set, so no chart"
+            : "no chart: today is marked as incomplete tracking",
         digesting: compact({
           kcal: round(b.digestion.now, 0),
           clear_at: b.digestion.clearAt > b.at ? localStamp(b.digestion.clearAt) : "already clear",

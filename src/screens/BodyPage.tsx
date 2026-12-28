@@ -48,6 +48,7 @@ import {
   SegPicker,
   StoreBar,
   TONE_COLOR,
+  clock,
   clockDay,
   dayLabel,
   useGlide,
@@ -100,7 +101,7 @@ function vitaminDCaption(v: BodySnapshot["vitaminD"]): string {
 
 /** When the last coffee of the day should be, in a line. */
 function lastCupCaption(c: LastCup, now: number): string {
-  const bed = `bed around ${clockDay(c.bedAt, now)}`;
+  const bed = `bed around ${clock(c.bedAt)}`;
   if (c.at == null) return `Another ${c.mg} mg cup now would still be over ${CAFFEINE_SLEEP_MG} mg at ${bed}.`;
   if (c.bedAt - c.at < 10 * 60_000) return `A ${c.mg} mg cup fits any time before ${bed}.`;
   return `Last ${c.mg} mg cup by ${clockDay(c.at, now)}, for ${bed}.`;

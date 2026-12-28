@@ -3,7 +3,7 @@ import type { BodySnapshot } from "../lib/body";
 import { DIGESTION_KCAL_PER_H } from "../lib/bodyModel";
 import type { LastMeal } from "../lib/bodyBedtime";
 import { Head } from "../screens/BodyStores";
-import { LevelCurve, clockDay, useGlide } from "./BodyCharts";
+import { LevelCurve, clock, clockDay, useGlide } from "./BodyCharts";
 
 /** Smaller than this isn't marked on the curve, kcal. */
 const MARK_KCAL = 50;
@@ -11,7 +11,7 @@ const MARK_KCAL = 50;
 // Spec: BODY-21
 /** When the last meal of the day should be, in a line. */
 function lastMealCaption(m: LastMeal, now: number): string {
-  const bed = `bed around ${clockDay(m.bedAt, now)}`;
+  const bed = `bed around ${clock(m.bedAt)}`;
   if (m.at != null) return `Last ${m.kcal} kcal meal by ${clockDay(m.at, now)}, for ${bed}.`;
   const room = Math.floor(m.roomNow / 10) * 10;
   return room >= MARK_KCAL ? `Up to ${room} kcal now is still clear by ${bed}.` : `Anything more won't be clear by ${bed}.`;

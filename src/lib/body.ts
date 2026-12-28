@@ -670,7 +670,7 @@ export interface BodySnapshot {
     /** When it's all cleared; `at` when it is. */
     clearAt: number;
   };
-  /** The last tracked days' calories against the target; null = no target set. */
+  /** The last tracked days' calories against the target; null = no target set, or today marked incomplete. */
   calories: CalorieWeek | null;
   /** The day's protein goal as a store, g. */
   protein: HourlyLevel & GoalStore;
@@ -963,7 +963,8 @@ function goalStoreOf(doses: Dose[], rate: GoalRate, atMs: number): GoalStore {
 
 // Spec: BODY-23
 function caloriesOf(intake: Intake, profile: BodyProfile, day: string, atMs: number): CalorieWeek | null {
-  if (profile.calorieTarget == null) return null;
+  // Today marked incomplete leaves no day to count.
+  if (profile.calorieTarget == null || intake.incompleteDays.has(day)) return null;
   const eatenOn = new Set(intake.calories.map((e) => e.day));
   return calorieWeek(
     {

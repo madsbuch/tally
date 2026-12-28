@@ -238,6 +238,10 @@ describe("calories over the tracked days", () => {
     sqlite.query("DELETE FROM fasts WHERE id = ?").run(fast);
     expect(days).toEqual(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]);
     expect(marked).toEqual(["2026-11-19", "2026-11-20"]);
+    await db.setDayIncomplete("2026-11-20", true);
+    const unfinished = (await load()).snap.calories;
+    await db.setDayIncomplete("2026-11-20", false);
+    expect(unfinished).toBeNull();
     await db.deleteSetting(SETTING_KEYS.calorieTarget);
     expect((await load()).snap.calories).toBeNull();
     if (had != null) await db.setSetting(SETTING_KEYS.calorieTarget, had);
