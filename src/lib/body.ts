@@ -60,6 +60,9 @@ import {
   creatineDaysTo,
   creatineDaysUntilBelow,
   creatineStore,
+  digestedBy,
+  digestingAt,
+  digestionSeries,
   levelAt,
   promille,
   simulate,
@@ -602,6 +605,9 @@ function daily(map: Map<string, number>, endDay: string, count: number): number[
   return Array.from({ length: count }, (_, i) => map.get(shiftDay(endDay, i - count + 1)) ?? 0);
 }
 
+/** What was eaten as doses of calories, for digestion. */
+export const mealDoses = (intake: Intake): Dose[] => intake.calories.map((e) => ({ at: e.at, amount: e.kcal }));
+
 /** The doses up to `atMs` that can still matter at it. */
 export const recentDoses = (doses: Dose[], atMs: number) =>
   doses.filter((d) => d.at <= atMs && d.at > atMs - HOURLY_LOOKBACK_MS);
@@ -656,6 +662,11 @@ export interface BodySnapshot {
     promille: number;
     /** When it's all cleared; `at` when there's none. */
     goneAt: number | null;
+  };
+  /** Calories still being digested, kcal. */
+  digestion: HourlyLevel & {
+    /** When it's all cleared; `at` when it is. */
+    clearAt: number;
   };
   /** The last tracked days' calories against the target; null = no target set. */
   calories: CalorieWeek | null;
@@ -844,6 +855,8 @@ export function snapshotOf(
   const aDoses = recentDoses(intake.alcohol, atMs);
   const alcoholNow = levelAt(aDoses, ak, atMs);
 
+  const meals = recentDoses(mealDoses(intake), atMs);
+
   const day = todayStr(new Date(atMs));
   const creatineDays = daily(intake.creatineByDay, day, STORE_DAYS);
   const creatine = creatineStore(creatineDays, profile.weightKg);
@@ -877,6 +890,14 @@ export function snapshotOf(
       promille: promille(alcoholNow, profile.weightKg),
       // "Gone" is under a tenth of a gram, not exactly zero.
       goneAt: whenBelow(aDoses, ak, 0.1, atMs),
+    },
+    digestion: {
+      now: digestingAt(meals, [atMs])[0] ?? 0,
+      series: digestionSeries(meals, from, to),
+      doses: inWindow(meals),
+      from,
+      to,
+      clearAt: digestedBy(meals, atMs),
     },
     calories: caloriesOf(intake, profile, day, atMs),
     protein: proteinOf(intake, profile, atMs, from, to),

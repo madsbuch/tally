@@ -1,7 +1,7 @@
 /**
  * The Body tab: what's in you right now, then fasting.
  *
- * Caffeine and alcohol get a curve — where the day's doses have taken you and
+ * Caffeine, food being digested and alcohol get a curve — where the day's doses have taken you and
  * where they'll take you if nothing else goes in — because the question
  * people bring is about the future: when can I sleep, when is it out of me.
  * Calories get one too, over the last tracked days (lib/calorieWeek.ts).
@@ -66,12 +66,15 @@ import {
 } from "./BodyStores";
 import FastingSection from "./FastingSection";
 import NightsCard from "../components/NightsCard";
+import DigestionCard from "../components/DigestionCard";
 import CalorieWeekCard from "../components/CalorieWeekCard";
 import AskCoach from "../components/AskCoach";
 import {
   lastCup,
+  lastMeal,
   nextBedtime,
   usualCupMg,
+  usualMealKcal,
 } from "../lib/bodyBedtime";
 import type { LastCup } from "../lib/bodyBedtime";
 import { nightPatterns } from "../lib/bodyNights";
@@ -143,7 +146,8 @@ export default function BodyPage() {
     if (!intake || !profile) return null;
     const bedAt = nextBedtime(intake.nights, now);
     const cupMg = usualCupMg(intake, now);
-    return { bedAt, cupMg, cup: bedAt == null ? null : lastCup(intake, profile, now, cupMg, bedAt) };
+    const meal = bedAt == null ? null : lastMeal(intake, now, usualMealKcal(intake, now), bedAt);
+    return { bedAt, cupMg, meal, cup: bedAt == null ? null : lastCup(intake, profile, now, cupMg, bedAt) };
   }, [intake, profile, now]);
   const patterns = useMemo(
     () => (intake && profile ? nightPatterns(intake, profile, Date.now()) : null),
@@ -236,6 +240,8 @@ export default function BodyPage() {
           </div>
 
           <CalorieWeekCard snap={snap} />
+
+          <DigestionCard snap={snap} meal={ahead?.meal ?? null} />
 
           <div className="card level-card">
             <div className="level-head">

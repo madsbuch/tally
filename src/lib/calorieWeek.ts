@@ -1,7 +1,7 @@
 /**
  * Calories as a running balance over the last tracked days: what was eaten
  * pushes it up, exercise pulls it down, and each day takes the daily target
- * off. At 0 the days average the target; under it is where to be. So a
+ * off, evenly by the hour, as the rate they burn it. At 0 the days average the target; under it is where to be. So a
  * light Monday and a long run make room for the weekend.
  */
 import { DAY_MS } from "./bodyModel";
@@ -50,6 +50,12 @@ export interface CalorieWeek {
   items: CalorieEvent[];
   /** The balance when today began. */
   before: number;
+  /** Today from midnight to now: falling by the hour, a corner at each entry. */
+  todayCurve: { t: number; kcal: number }[];
+  /** The balance now. */
+  now: number;
+  /** What the target comes to per hour. */
+  burnPerHour: number;
   /** What's still to be eaten today, if it goes as usual. */
   restOfDay: number;
   /** Whether that is this person's own habit, or the target for want of one. */
@@ -113,5 +119,16 @@ export function calorieWeek(input: CalorieInput, today: string, now: number): Ca
     ...input.eaten.filter(on(today)),
     ...input.burned.filter(on(today)).map((e) => ({ ...e, kcal: -e.kcal })),
   ].sort((a, b) => a.at - b.at);
-  return { target, days, items, before, restOfDay, restFrom: usual == null ? "target" : "usual", tonight: balance };
+  const start = startOf(today);
+  const todayCurve = [{ t: start, kcal: before }];
+  let moved = before;
+  const at = (t: number) => moved - target * shareOf(today, t);
+  for (const e of items) {
+    const t = Math.max(start, e.at);
+    todayCurve.push({ t, kcal: at(t) });
+    moved += e.kcal;
+    todayCurve.push({ t, kcal: at(t) });
+  }
+  todayCurve.push({ t: now, kcal: at(now) });
+  return { target, days, items, before, todayCurve, now: at(now), burnPerHour: target / 24, restOfDay, restFrom: usual == null ? "target" : "usual", tonight: balance };
 }

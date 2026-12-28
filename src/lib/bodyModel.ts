@@ -160,6 +160,52 @@ export function whenBelow(
 }
 
 // ---------------------------------------------------------------------------
+// Hours: digestion
+// ---------------------------------------------------------------------------
+
+// Spec: BODY-20
+/**
+ * The stomach hands food on at a fairly steady 2-4 kcal a minute, whatever
+ * the meal's size, so twice the food takes about twice as long. Fat, fibre
+ * and the person move it; this is a round middle.
+ */
+export const DIGESTION_KCAL_PER_H = 150;
+
+/** kcal still being digested at each of `moments` (ascending). */
+export function digestingAt(meals: Dose[], moments: number[]): number[] {
+  const sorted = [...meals].sort((a, b) => a.at - b.at);
+  let level = 0;
+  let t = sorted[0]?.at ?? 0;
+  let next = 0;
+  const clearTo = (at: number) => {
+    level = Math.max(0, level - (Math.max(0, at - t) / HOUR_MS) * DIGESTION_KCAL_PER_H);
+    t = Math.max(t, at);
+  };
+  return moments.map((m) => {
+    for (let d = sorted[next]; d && d.at <= m; d = sorted[++next]) {
+      clearTo(d.at);
+      level += d.amount;
+    }
+    clearTo(m);
+    return level;
+  });
+}
+
+/** The digestion curve, every STEP_MS from `from` to `to`. */
+export function digestionSeries(meals: Dose[], from: number, to: number): Point[] {
+  const moments: number[] = [];
+  for (let t = from; t <= to; t += STEP_MS) moments.push(t);
+  return digestingAt(meals, moments).map((amount, i) => ({ t: moments[i] ?? from, amount }));
+}
+
+/** When everything eaten by `atMs` or planned after it is cleared; `atMs` when it is. */
+export function digestedBy(meals: Dose[], atMs: number): number {
+  const last = meals.reduce((max, d) => Math.max(max, d.at), atMs);
+  const left = digestingAt(meals, [last])[0] ?? 0;
+  return last + (left / DIGESTION_KCAL_PER_H) * HOUR_MS;
+}
+
+// ---------------------------------------------------------------------------
 // Weeks: creatine and vitamin D
 // ---------------------------------------------------------------------------
 

@@ -27,30 +27,19 @@ const HOUR = 3_600_000;
 /** Smaller than this moves nothing you'd see (black coffee, a pill), kcal. */
 const SHOWN_KCAL = 5;
 
-/** Today from its first hour: a step for each entry, dashed to where the day is heading. */
+/** Today, midnight to midnight: burning down by the hour, a step for each entry, dashed to tonight. */
 function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
   const midnight = startOf(week.days[week.days.length - 1]?.day ?? "");
-  const first = Math.min(6, ...week.items.map((e) => Math.floor((e.at - midnight) / HOUR)));
-  const start = Math.max(0, first);
-  const x = (t: number) => (Math.min(24 - start, Math.max(0, (t - midnight) / HOUR - start)) / (24 - start)) * W;
-  // Each entry is a corner: along to its time, then up or down by it.
-  const corners: { t: number; kcal: number }[] = [{ t: midnight + start * HOUR, kcal: 0 }];
-  let level = 0;
-  for (const e of week.items) {
-    corners.push({ t: e.at, kcal: level });
-    level += e.kcal;
-    corners.push({ t: e.at, kcal: level });
-  }
-  corners.push({ t: now, kcal: level });
-  const end = level + week.restOfDay;
-  const values = [...corners.map((c) => c.kcal), end];
-  const top = Math.max(week.target, ...values) * 1.12;
-  const bottom = Math.min(0, ...values) * 1.12;
+  const x = (t: number) => Math.min(1, Math.max(0, (t - midnight) / (24 * HOUR))) * W;
+  const values = [0, week.tonight, ...week.todayCurve.map((c) => c.kcal)];
+  const pad = Math.max(200, (Math.max(...values) - Math.min(...values)) * 0.12);
+  const top = Math.max(...values) + pad;
+  const bottom = Math.min(...values) - pad;
   const y = (v: number) => ((top - v) / (top - bottom)) * H;
-  const line = corners.map((c, i) => `${i === 0 ? "M" : "L"}${x(c.t).toFixed(1)},${y(c.kcal).toFixed(1)}`).join("");
+  const line = week.todayCurve.map((c, i) => `${i === 0 ? "M" : "L"}${x(c.t).toFixed(1)},${y(c.kcal).toFixed(1)}`).join("");
   const nx = x(now).toFixed(1);
-  const ahead = `M${nx},${y(level).toFixed(1)}L${W},${y(end).toFixed(1)}`;
-  const limit = y(week.target);
+  const ahead = `M${nx},${y(week.now).toFixed(1)}L${W},${y(week.tonight).toFixed(1)}`;
+  const limit = y(0);
   return (
     <div className="level-chart" style={{ "--level": "var(--text)" }}>
       <div className="level-plot week-plot">
@@ -63,8 +52,8 @@ function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
           </clipPath>
           {(["over", "under"] as const).map((s) => (
             <g key={s} clipPath={`url(#day-${s})`} className={`week-${s}`}>
-              <path d={`${line}L${nx},${y(0)}L0,${y(0)}Z`} />
-              <path d={`${ahead}L${W},${y(0)}L${nx},${y(0)}Z`} className="week-ahead" />
+              <path d={`${line}L${nx},${limit}L0,${limit}Z`} />
+              <path d={`${ahead}L${W},${limit}L${nx},${limit}Z`} className="week-ahead" />
             </g>
           ))}
           <line x1={0} x2={W} y1={limit} y2={limit} className="level-threshold" vectorEffect="non-scaling-stroke" />
@@ -72,15 +61,13 @@ function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
           <path d={ahead} className="level-line-future" vectorEffect="non-scaling-stroke" />
         </svg>
         <span className="level-threshold-label day-limit" style={{ top: `calc(${(limit / H) * 100}% - 15px)` }}>
-          {week.target.toLocaleString()}
+          {week.target.toLocaleString()} a day
         </span>
-        <span className="level-dot" style={{ left: `${(x(now) / W) * 100}%`, top: `${(y(level) / H) * 100}%` }} />
+        <span className="level-dot" style={{ left: `${(x(now) / W) * 100}%`, top: `${(y(week.now) / H) * 100}%` }} />
       </div>
       <div className="level-ticks week-plot">
-        {[6, 12, 18]
-          .filter((h) => h > start)
-          .map((h) => (
-            <span key={h} style={{ left: `${((h - start) / (24 - start)) * 100}%` }}>
+        {[6, 12, 18].map((h) => (
+            <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
               {clock(midnight + h * HOUR)}
             </span>
           ))}
@@ -167,18 +154,12 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
   );
 }
 
-const signedNet = (v: number) => `${Math.round(v) < 0 ? "−" : ""}${Math.abs(Math.round(v)).toLocaleString()}`;
-
-/** Where today is heading, and what that does to the week. */
+/** How fast it falls, and where that and the rest of the day lead. */
 function dayCaption(week: CalorieWeek): string {
-  const today = week.days[week.days.length - 1];
-  const result = today?.result ?? 0;
-  const target = week.target.toLocaleString();
-  const day =
-    week.restFrom === "usual"
-      ? `Heading for about ${fmt(week.target + result)}: ${round10(result) === 0 ? "right on" : `${side(result)}`} your ${target}.`
-      : `A few more tracked days and this shows where today is heading.`;
-  return week.days.length > 1 ? `${day} The week would be ${side(week.tonight)} tonight.` : day;
+  const burn = `Burning ${Math.round(week.burnPerHour)} kcal an hour.`;
+  return week.restFrom === "usual"
+    ? `${burn} Eating as you usually do from here, you end the day ${side(week.tonight)}.`
+    : `${burn} Eating to your ${week.target.toLocaleString()} today, you end it ${side(week.tonight)}.`;
 }
 
 // Spec: BODY-22
@@ -195,14 +176,16 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
     <div className="card level-card">
       <Head
         title="🍽️ Calories"
-        value={!week || !today ? "" : zoom === 1 ? signedNet(today.eaten - today.burned) : round10(week.tonight) === 0 ? "0" : `~${fmt(week.tonight)}`}
-        unit={!week ? "" : zoom === 1 ? " kcal today" : ` ${round10(week.tonight) > 0 ? "over" : "under"} tonight`}
+        value={!week ? "" : zoom === 1 ? fmt(week.now) : round10(week.tonight) === 0 ? "0" : `~${fmt(week.tonight)}`}
+        unit={!week ? "" : zoom === 1 ? ` ${round10(week.now) > 0 ? "over" : "under"} now` : ` ${round10(week.tonight) > 0 ? "over" : "under"} tonight`}
         info={
           <>
             <p>
-              <b>Today</b>: every entry in the diary, food up and exercise
-              down. The dotted line is your daily target, and the dashed part
-              is what you usually eat from this time on.
+              <b>Today</b>: the last stretch of the week, close up. Your daily
+              target is spread over 24 hours as the rate you burn, so the line
+              falls by itself{week ? `, ${Math.round(week.burnPerHour)} kcal an hour` : ""}. Food moves it up and
+              exercise down. The dashed part is what you usually eat from this
+              time on.
             </p>
             <p>
               <b>Week</b>: your last {CALORIE_WINDOW_DAYS} tracked days as one balance. Food
