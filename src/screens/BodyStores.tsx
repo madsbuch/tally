@@ -1,11 +1,12 @@
 /**
- * The Body tab's newer stores: beta-alanine, the omega-3 index, ferritin and
+ * The Body tab's other stores: the protein and cardio goals, beta-alanine, the omega-3 index, ferritin and
  * the vitamin reserves next to creatine and vitamin D; then glycogen, training
  * load and sleep debt, each in its own section. The numbers come from
  * lib/body.ts; the models and their sources are in lib/storeModels.ts.
  */
 import type { ReactNode } from "react";
-import type { BodySnapshot } from "../lib/body";
+import type { BodySnapshot, GoalStore } from "../lib/body";
+import { todayStr } from "../lib/db";
 import {
   BETA_ALANINE,
   BETA_ALANINE_WORKING,
@@ -24,11 +25,11 @@ import {
   TRAINING,
   LOAD_FOCUS,
 } from "../lib/storeModels";
+import { CARDIO_MIN_AVG_HR } from "../lib/exerciseGoals";
 import { formatAmount } from "../lib/nutrients";
 import { useGo } from "../lib/navigation";
 import InfoButton from "../components/InfoButton";
-import FoodHints, { NoFoods } from "../components/FoodHints";
-import type { FoodHints as FoodHintsByStore } from "../lib/bodyFoods";
+import AskCoach from "../components/AskCoach";
 import type { PlanOutcome } from "../lib/bodyPlan";
 import {
   BandGauge,
@@ -41,10 +42,9 @@ import {
   clockDay,
   dayLabel,
 } from "../components/BodyCharts";
-import { DAY_MS, SLEEP_SHOWN_NIGHTS } from "../lib/body";
+import { CARDIO_SHOWN_DAYS, DAY_MS, SLEEP_SHOWN_NIGHTS } from "../lib/body";
 
 type Snap = BodySnapshot;
-type Foods = FoodHintsByStore;
 
 function Head({
   title,
@@ -81,7 +81,7 @@ function Status({ label, tone, extra }: { label: string; tone: keyof typeof TONE
 }
 
 /** "Add a blood test →": the way to pin a lab-anchored store. */
-function LabLink() {
+export function LabLink() {
   const go = useGo();
   return (
     <button type="button" className="btn btn-ghost store-link" onClick={() => go("/assistant/library")}>
@@ -93,6 +93,107 @@ function LabLink() {
 // ---------------------------------------------------------------------------
 // Stores
 // ---------------------------------------------------------------------------
+
+/** When a goal's store runs out, and what would fill it. */
+function goalCaption(s: GoalStore & { now: number }, unit: string, when: (ms: number) => string, lasts: string): string {
+  const room = Math.round(s.goal - s.now);
+  if (s.emptyAt == null) return `Empty. ${room} ${unit} fills it for ${lasts}.`;
+  const until = `Lasts until ${when(s.emptyAt)}.`;
+  return room < 1 ? `Full. ${until}` : `${until} ${room} ${unit} more fills it for ${lasts}.`;
+}
+
+// Spec: BODY-14
+// Spec: BODY-16
+export function ProteinCard({ snap }: { snap: Snap }) {
+  const p = snap.protein;
+  const goal = Math.round(p.goal);
+  return (
+    <div className="card level-card">
+      <Head
+        title="🥩 Protein"
+        value={Math.round(p.now)}
+        unit={` of ${goal} g`}
+        info={
+          <>
+            <p>
+              Your protein goal as a store. You spend {goal} g a day, a little
+              every hour, and what you eat fills it back up. Keep it from
+              running empty and you&apos;ve met the goal.
+            </p>
+            <p>
+              It holds one day&apos;s worth, so eating more than that at once
+              doesn&apos;t count toward later days. It never goes below empty
+              either: a day you missed isn&apos;t owed.
+            </p>
+            <p>
+              This is a way of keeping count, not a measurement: the body
+              doesn&apos;t keep a tank of protein.
+            </p>
+          </>
+        }
+      />
+      <div className="muted small level-caption">
+        {goalCaption(p, "g", (ms) => clockDay(ms, snap.at), "a day")}
+      </div>
+      <LevelCurve
+        level={{ ...p, doses: p.doses.filter((d) => d.amount >= PROTEIN_MARK_G) }}
+        now={snap.at}
+        color="var(--series-3)"
+        glyph="🥩"
+        minScale={p.goal}
+      />
+    </div>
+  );
+}
+
+/** Less protein than this in an entry isn't marked on the curve. */
+const PROTEIN_MARK_G = 10;
+
+// Spec: BODY-15
+// Spec: BODY-16
+export function CardioCard({ snap }: { snap: Snap }) {
+  const c = snap.cardio;
+  const goal = Math.round(c.goal);
+  return (
+    <div className="card level-card">
+      <Head
+        title="🏃 Cardio"
+        value={Math.round(c.now)}
+        unit={` of ${goal} min`}
+        info={
+          <>
+            <p>
+              Your cardio goal as a store. You spend {goal} minutes a week,
+              about {Math.round(c.goal / 7)} a day, and every cardio workout
+              fills it by its full duration. Keep it from running empty and
+              you&apos;ve met the goal.
+            </p>
+            <p>
+              It holds one week&apos;s worth, so a very long session
+              doesn&apos;t count past that. It never goes below empty either: a
+              week you missed isn&apos;t owed.
+            </p>
+            <p>
+              A workout counts as cardio when its average heart rate is above{" "}
+              {CARDIO_MIN_AVG_HR} bpm, or when you say so with the Cardio
+              switch on its page.
+            </p>
+          </>
+        }
+      />
+      <div className="muted small level-caption">
+        {goalCaption(c, "min", (ms) => (ms - snap.at < DAY_MS ? clockDay(ms, snap.at) : dayLabel(todayStr(new Date(ms)))), "a week")}
+      </div>
+      <StoreBar
+        fraction={c.now / c.goal}
+        series={c.series}
+        color="var(--series-2)"
+        scaleMax={c.goal}
+        since={`${CARDIO_SHOWN_DAYS} days ago`}
+      />
+    </div>
+  );
+}
 
 export function BetaAlanineCard({ snap }: { snap: Snap }) {
   const b = snap.betaAlanine;
@@ -138,7 +239,7 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
   );
 }
 
-export function Omega3Card({ snap, foods }: { snap: Snap; foods: Foods }) {
+export function Omega3Card({ snap }: { snap: Snap }) {
   const o = snap.omega3;
   const advice =
     o.index >= OMEGA3_TARGET
@@ -190,13 +291,19 @@ export function Omega3Card({ snap, foods }: { snap: Snap; foods: Foods }) {
         band={o.band}
         format={(n) => `${n}%`}
       />
-      <FoodHints hints={foods.epa_dha_g} />
-      {!o.test && <LabLink />}
+      <div className="store-links">
+        {o.index < OMEGA3_TARGET && (
+          <AskCoach
+            question={`The Body tab puts my omega-3 index at ${o.index.toFixed(1)}%, under the ${OMEGA3_TARGET}% target. What should I do about it?`}
+          />
+        )}
+        {!o.test && <LabLink />}
+      </div>
     </div>
   );
 }
 
-export function FerritinCard({ snap, foods }: { snap: Snap; foods: Foods }) {
+export function FerritinCard({ snap }: { snap: Snap }) {
   const f = snap.ferritin;
   const rising = f.avg30 > 0 && f.settles > f.level + 5;
   const advice =
@@ -252,13 +359,20 @@ export function FerritinCard({ snap, foods }: { snap: Snap; foods: Foods }) {
         series={f.series}
         band={f.band}
       />
-      <FoodHints hints={foods.iron_mg} />
-      {!f.test && <LabLink />}
+      <div className="store-links">
+        {f.level < 50 && (
+          <AskCoach
+            question={`The Body tab puts my ferritin at ${Math.round(f.level)} µg/L, which is low. What should I do about it?`}
+          />
+        )}
+        {!f.test && <LabLink />}
+      </div>
     </div>
   );
 }
 
-export function ReservesCard({ snap, foods }: { snap: Snap; foods: Foods }) {
+export function ReservesCard({ snap }: { snap: Snap }) {
+  const low = snap.reserves.filter((r) => r.band.key !== "full");
   return (
     <div className="card level-card">
       <Head
@@ -302,12 +416,15 @@ export function ReservesCard({ snap, foods }: { snap: Snap; foods: Foods }) {
           </div>
         ))}
       </div>
-      {snap.reserves
-        .filter((r) => foods[r.def.key]?.foods.length)
-        .map((r) => (
-          <FoodHints key={r.def.key} hints={foods[r.def.key]} label={r.def.label} />
-        ))}
-      <NoFoods names={snap.reserves.filter((r) => foods[r.def.key]?.foods.length === 0).map((r) => r.def.label)} />
+      {low.length > 0 && (
+        <div className="store-links">
+          <AskCoach
+            question={`These reserves are low on the Body tab: ${low
+              .map((r) => `${r.def.label} ${Math.round(r.fraction * 100)}%`)
+              .join(", ")}. What should I do about it?`}
+          />
+        </div>
+      )}
     </div>
   );
 }

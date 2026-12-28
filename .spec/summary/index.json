@@ -113,6 +113,12 @@
       "type": "number",
       "value": 125,
       "unit": "bpm"
+    },
+    {
+      "id": "protein.daily-target",
+      "type": "number",
+      "value": 150,
+      "unit": "g"
     }
   ]
 }

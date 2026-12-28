@@ -2,13 +2,13 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { must } from "./helpers";
 import { sqlite } from "./testDb";
 
-// The Body tab's what-if, last cup, own-nights comparison and food hints,
+// The Body tab's what-if, last cup, own-nights comparison and goal stores,
 // through the real loader (lib/body.ts) on a real database.
 const db = await import("../src/lib/db");
 const body = await import("../src/lib/body");
 const plan = await import("../src/lib/bodyPlan");
 const nights = await import("../src/lib/bodyNights");
-const foods = await import("../src/lib/bodyFoods");
+const models = await import("../src/lib/storeModels");
 const { shiftDay } = await import("../src/lib/daystamp");
 const { newId } = await import("../src/lib/ids");
 
@@ -137,23 +137,41 @@ describe("your nights", () => {
   });
 });
 
-describe("foods for a low store", () => {
-  // Spec: BODY-13
-  test("foods from the diary, merged by name, with servings that close the gap", async () => {
-    const { intake, snap } = await load();
-    const hints = foods.foodHints(intake, snap);
-    const o = must(hints.epa_dha_g, "omega-3 hint");
-    expect(o.foods).toHaveLength(1);
-    const salmon = must(o.foods[0], "salmon");
-    expect(salmon).toMatchObject({ title: "Salmon", amount: 2.5, count: 2 });
-    expect(salmon.perWeek * salmon.amount).toBeGreaterThanOrEqual(o.gap * 7);
-    // Toast's trace of vitamin D would take hundreds of servings.
-    expect(hints.vitamin_d_ug?.foods.some((f) => f.title === "Toast")).toBe(false);
+describe("goals as stores", () => {
+  const DAY = 24 * HOUR;
+  const daily = { goal: 150, periodMs: DAY };
+
+  // Spec: BODY-14
+  test("a day's protein in one go lasts exactly a day, and more isn't banked", () => {
+    expect(models.goalStoreAt([{ at: 0, amount: 150 }], daily, [0, DAY / 2, DAY])).toEqual([150, 75, 0]);
+    expect(models.goalStoreAt([{ at: 0, amount: 400 }], daily, [0, DAY])).toEqual([150, 0]);
   });
 
-  test("a store that's fine asks for nothing", async () => {
-    const { intake, snap } = await load();
-    const full = { ...snap, omega3: { ...snap.omega3, index: 9 } };
-    expect(foods.foodHints(intake, full).epa_dha_g).toBeUndefined();
+  // Spec: BODY-16
+  test("empty is the floor: missed days aren't owed", () => {
+    const doses = [{ at: 10 * DAY, amount: 60 }, { at: 0, amount: 30 }];
+    expect(models.goalStoreAt(doses, daily, [5 * DAY, 10 * DAY])).toEqual([0, 60]);
+    expect(models.goalStoreAt([], daily, [0, DAY])).toEqual([0, 0]);
+  });
+
+  // Spec: BODY-14
+  // Spec: BODY-15
+  // Spec: BODY-16
+  test("meals fill protein, only cardio fills cardio, each at its own goal's rate", async () => {
+    await eat("Skyr", "2026-11-20T09:00:00.000Z", { protein_g: 50 });
+    await eat("Dinner to come", "2026-11-20T18:00:00.000Z", { protein_g: 50 });
+    const run = (performed_at: string, avg_hr: number) =>
+      db.addWorkout({
+        performed_at, title: "Run", description: null, calories_burned: 500, duration_min: 70,
+        photo_path: null, icon: null, avg_hr,
+      });
+    await run("2026-11-19T11:00:00.000Z", 140);
+    await run("2026-11-19T15:00:00.000Z", 110);
+    const { snap } = await load();
+    expect(snap.protein.goal).toBe(150);
+    expect(snap.protein.now).toBeCloseTo(50 - 2 * (150 / 24));
+    expect(must(snap.protein.emptyAt, "protein runs out")).toBeCloseTo(NOW + 6 * HOUR, -1);
+    expect(snap.cardio.goal).toBe(300);
+    expect(snap.cardio.now).toBeCloseTo(70 - 300 / 7);
   });
 });

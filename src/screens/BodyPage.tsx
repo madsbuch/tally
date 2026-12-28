@@ -7,18 +7,18 @@
  * Creatine and vitamin D move over weeks, so they get a store instead: how
  * full, and which way it's heading. Vitamin D, omega-3 and ferritin are shown
  * as estimated blood levels against the usual cut-offs, because "enough?" is
- * the question. Then glycogen, training load and sleep debt (BodyStores.tsx),
+ * the question. The protein and cardio goals are stores too: spent at the
+ * goal's rate, filled by what's logged. Then glycogen, training load and sleep debt (BodyStores.tsx),
  * and fasting.
  *
  * On top, "What if I have…" lays a coffee, drink, meal or run that hasn't
- * happened over the curves; low stores name foods from the diary that would
- * fill them; and the nights card holds coffee and drinks against the sleep
+ * happened over the curves; low stores have a button to ask the coach; and
+ * the nights card holds coffee and drinks against the sleep
  * that followed.
  *
  * All of it is read from the diary (lib/body.ts); nothing here is logged.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useGo } from "../lib/navigation";
 import { setSetting } from "../lib/db";
 import { SETTING_KEYS } from "../lib/types";
 import {
@@ -55,9 +55,12 @@ import {
 } from "../components/BodyCharts";
 import {
   BetaAlanineCard,
+  CardioCard,
   FerritinCard,
   GlycogenCard,
+  LabLink,
   Omega3Card,
+  ProteinCard,
   ReservesCard,
   SleepCard,
   TrainingCard,
@@ -65,11 +68,10 @@ import {
 import FastingSection from "./FastingSection";
 import WhatIf from "../components/WhatIf";
 import NightsCard from "../components/NightsCard";
-import FoodHints from "../components/FoodHints";
+import AskCoach from "../components/AskCoach";
 import { DEFAULT_CUP_MG, lastCup, nextBedtime, planOutcome, usualCupMg } from "../lib/bodyPlan";
 import type { LastCup, PlanItem } from "../lib/bodyPlan";
 import { nightPatterns } from "../lib/bodyNights";
-import { foodHints } from "../lib/bodyFoods";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 
 const WORKING_PCT = Math.round(CREATINE_WORKING * 100);
@@ -108,7 +110,6 @@ export default function BodyPage() {
   const [intake, setIntake] = useState<Intake | null>(null);
   const [profile, setProfile] = useState<BodyProfile | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const go = useGo();
 
   const load = useCallback(async () => {
     const today = todayStr();
@@ -153,7 +154,6 @@ export default function BodyPage() {
     () => (intake && profile ? nightPatterns(intake, profile, Date.now()) : null),
     [intake, profile],
   );
-  const foods = useMemo(() => (intake && snap ? foodHints(intake, snap) : {}), [intake, snap]);
 
   const caffeineMg = useGlide(snap?.caffeine.now ?? 0);
   const alcoholG = useGlide(snap?.alcohol.now ?? 0);
@@ -302,6 +302,9 @@ export default function BodyPage() {
       {snap && (
         <>
           <div className="section-title">Stores</div>
+          <ProteinCard snap={snap} />
+          <CardioCard snap={snap} />
+
           <div className="card level-card">
             <div className="level-head">
               <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
@@ -409,21 +412,22 @@ export default function BodyPage() {
               series={snap.vitaminD.series}
               band={snap.vitaminD.band}
             />
-            <FoodHints hints={foods.vitamin_d_ug} />
-            {!snap.vitaminD.test && (
-              <button
-                type="button"
-                className="btn btn-ghost store-link"
-                onClick={() => go("/assistant/library")}
-              >
-                Add a blood test →
-              </button>
-            )}
+            <div className="store-links">
+              {(snap.vitaminD.level < VITAMIN_D_ENOUGH || snap.vitaminD.projected < VITAMIN_D_ENOUGH) && (
+                <AskCoach
+                  question={
+                    `The Body tab puts my vitamin D at ${Math.round(snap.vitaminD.level)} nmol/L, ` +
+                    `heading for ${Math.round(snap.vitaminD.projected)} by ${dayLabel(snap.vitaminD.projectedDay)}. What should I do about it?`
+                  }
+                />
+              )}
+              {!snap.vitaminD.test && <LabLink />}
+            </div>
           </div>
 
-          <Omega3Card snap={snap} foods={foods} />
-          <FerritinCard snap={snap} foods={foods} />
-          <ReservesCard snap={snap} foods={foods} />
+          <Omega3Card snap={snap} />
+          <FerritinCard snap={snap} />
+          <ReservesCard snap={snap} />
 
           <div className="section-title">Fuel</div>
           <GlycogenCard snap={snap} plan={plan?.glycogen} />

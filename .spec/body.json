@@ -44,6 +44,33 @@
       "soThat": "I can fix it without learning new recipes",
       "requirements": [
         "#BODY-13"
+      ],
+      "deprecation": {
+        "reason": "The user didn't want food suggestions on the Body tab; a low store has a button to ask the coach instead.",
+        "replacedBy": [
+          "#US-17"
+        ],
+        "date": "2026-12-28"
+      }
+    },
+    {
+      "id": "US-17",
+      "as": "someone whose store of a nutrient is low",
+      "want": "to ask the coach about it from where I see it",
+      "soThat": "I get advice that fits me without explaining what I'm looking at",
+      "requirements": [
+        "#BODY-17"
+      ]
+    },
+    {
+      "id": "US-18",
+      "as": "someone with a protein and a cardio goal",
+      "want": "to see each as a store I spend from and fill again",
+      "soThat": "I can tell at a glance how long what I have done lasts",
+      "requirements": [
+        "#BODY-14",
+        "#BODY-15",
+        "#BODY-16"
       ]
     }
   ],
@@ -134,7 +161,34 @@
     },
     {
       "id": "BODY-13",
-      "text": "When the vitamin D, omega-3, ferritin or a vitamin reserve is low, or vitamin D is heading there, and the logged intake is too small to raise it, the Body tab lists foods from the diary's last `body.foods-window` that would close the gap, with how many servings a week each would take."
+      "text": "When the vitamin D, omega-3, ferritin or a vitamin reserve is low, or vitamin D is heading there, and the logged intake is too small to raise it, the Body tab lists foods from the diary's last `body.foods-window` that would close the gap, with how many servings a week each would take.",
+      "deprecation": {
+        "reason": "The user didn't want food suggestions on the Body tab; a low store has a button to ask the coach instead.",
+        "replacedBy": [
+          "#BODY-17"
+        ],
+        "date": "2026-12-28"
+      }
+    },
+    {
+      "id": "BODY-14",
+      "text": "The Body tab shows protein as a store that holds at most one day's goal, `protein.daily-target`, and drains at a steady rate of that much a day; protein in logged entries fills it at the time it was eaten."
+    },
+    {
+      "id": "BODY-15",
+      "text": "The Body tab shows cardio as a store that holds at most one week's goal, `cardio.weekly-target`, and drains at a steady rate of that much every 7 days; a workout that counts as cardio fills it by its full duration.",
+      "related": [
+        "summary#SUM-3",
+        "summary#SUM-4"
+      ]
+    },
+    {
+      "id": "BODY-16",
+      "text": "The protein and cardio stores never go below empty, so a missed day or week leaves no debt; each says when it runs out with nothing more logged and how much more would fill it."
+    },
+    {
+      "id": "BODY-17",
+      "text": "Where vitamin D, omega-3, ferritin or a vitamin reserve is low, or vitamin D is heading there, the Body tab has a button that starts a coach conversation about it."
     }
   ],
   "related": [
@@ -189,7 +243,11 @@
     {
       "id": "body.foods-window",
       "type": "duration",
-      "value": "90d"
+      "value": "90d",
+      "deprecation": {
+        "reason": "Only BODY-13 used it.",
+        "date": "2026-12-28"
+      }
     }
   ]
 }

@@ -850,4 +850,42 @@ export function sleepDebt(nightsH: (number | null)[], needH: number): number[] {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Goals as stores: protein by the day, cardio by the week
+// ---------------------------------------------------------------------------
+
+/**
+ * A goal seen as a store: `goal` is spent evenly over every `periodMs`, and
+ * what's logged fills it. It holds one period's goal, so a period's worth in
+ * one go lasts exactly until the next is due, and more than that isn't banked.
+ * It stops at empty: a missed period is gone, not owed.
+ */
+export interface GoalRate {
+  goal: number;
+  periodMs: number;
+}
+
+// Spec: BODY-14
+// Spec: BODY-15
+// Spec: BODY-16
+/** What's in the store at each of `moments` (ascending). `doses` in any order. */
+export function goalStoreAt(doses: Dose[], { goal, periodMs }: GoalRate, moments: number[]): number[] {
+  const sorted = [...doses].sort((a, b) => a.at - b.at);
+  let level = 0;
+  let t = sorted[0]?.at ?? 0;
+  let next = 0;
+  const drainTo = (at: number) => {
+    level = Math.max(0, level - (goal * Math.max(0, at - t)) / periodMs);
+    t = Math.max(t, at);
+  };
+  return moments.map((m) => {
+    for (let d = sorted[next]; d && d.at <= m; d = sorted[++next]) {
+      drainTo(d.at);
+      level = Math.min(goal, level + d.amount);
+    }
+    drainTo(m);
+    return level;
+  });
+}
+
 export { DAY_MS };

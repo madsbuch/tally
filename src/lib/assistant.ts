@@ -350,7 +350,7 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
       description:
         "What's in their body at one moment, modelled from the diary (the Body tab shows the same): " +
         `caffeine (mg in the body, and when it drops under ${CAFFEINE_SLEEP_MG} mg, roughly where it stops costing deep sleep), ` +
-        "alcohol (g, rough ‰, and when it's cleared), creatine (how full the muscle store is from supplements) and " +
+        "alcohol (g, rough ‰, and when it's cleared), their protein goal as a store (g left; holds one day's goal and drains by it evenly over 24 h) and their cardio goal as one (minutes left; holds one week's goal and drains by it evenly over 7 days; neither goes below empty, so nothing is owed for a missed day or week), creatine (how full the muscle store is from supplements) and " +
         "vitamin D (estimated 25(OH)D blood level in nmol/L: a seasonal northern-European sun baseline plus logged intake, " +
         "pinned to the newest blood test in the library when there is one, otherwise it's an average, not their number; " +
         "includes the µg/day that keeps them over 50 / 75 nmol/L through winter), omega-3 index (%, target 8) and ferritin (µg/L), " +
@@ -1311,6 +1311,16 @@ export async function executeAssistantTool(
         drinks_in_body: round(b.alcohol.now / GRAMS_PER_DRINK, 1),
         promille_rough: round(b.alcohol.promille, 2),
         cleared_at: b.alcohol.now > 0.1 ? stamp(b.alcohol.goneAt) : undefined,
+      }),
+      protein_store: compact({
+        g_left: round(b.protein.now, 0),
+        holds_and_drains_g_per_day: round(b.protein.goal, 0),
+        empty_at: b.protein.emptyAt == null ? "already empty" : localStamp(b.protein.emptyAt),
+      }),
+      cardio_store: compact({
+        min_left: round(b.cardio.now, 0),
+        holds_and_drains_min_per_7_days: round(b.cardio.goal, 0),
+        empty_at: b.cardio.emptyAt == null ? "already empty" : localStamp(b.cardio.emptyAt),
       }),
       creatine: compact({
         store_full_pct: round(b.creatine.fraction * 100, 0),

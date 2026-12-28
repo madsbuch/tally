@@ -630,8 +630,10 @@ export const DEVICE_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
 export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";
 export const DEFAULT_FAST_HOURS = 16;
 /** Cardio goal, minutes per 7 days, until another is stored. */
+// Spec: SUM-2
 export const DEFAULT_CARDIO_TARGET_MIN = 300;
 /** Daily protein goal, in grams, until another is stored. */
+// Spec: BODY-14
 export const DEFAULT_PROTEIN_TARGET_G = 150;
 /** Daily net-carb budget (g) that keeps most people in ketosis. */
 export const DEFAULT_KETO_NET_CARB_LIMIT_G = 25;
