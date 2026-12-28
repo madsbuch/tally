@@ -316,14 +316,23 @@
     },
     {
       "id": "BODY-22",
-      "text": "The Body tab shows the calorie balance over the last `body.calorie-days` tracked days, today included: calories eaten, less those of workouts, less the base daily target for each day. At 0 the days average the target; corrections to single days do not count.",
+      "text": "The Body tab shows the calorie balance over the last days in a row that were completely tracked, today included and at most `body.calorie-days`: calories eaten, less those of workouts, less the base daily target for each day. At 0 the days average the target; corrections to single days do not count.",
       "related": [
         "diary/calorie-goal#GOAL-2"
-      ]
+      ],
+      "history": [
+        {
+          "version": 1,
+          "text": "The Body tab shows the calorie balance over the last `body.calorie-days` tracked days, today included: calories eaten, less those of workouts, less the base daily target for each day. At 0 the days average the target; corrections to single days do not count.",
+          "reason": "The user wants the run of days to end at the last incomplete day, not to skip it and carry on with older days.",
+          "date": "2026-12-28"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "BODY-23",
-      "text": "A past day counts towards the calorie balance when it has calories logged, or nothing logged and a fast covering the whole day, unless it is marked as incompletely tracked; however little is logged, only that mark leaves it out. Other days are left out, with their workouts, and so is any day more than `body.calorie-lookback` ago.",
+      "text": "A past day is completely tracked when it has calories logged, or nothing logged and a fast covering the whole day, and isn't marked as incompletely tracked. Counting back from today, the calorie balance stops at the first day that isn't: that day and everything before it are left out.",
       "history": [
         {
           "version": 1,
@@ -336,9 +345,15 @@
           "text": "Only completely tracked past days count towards the calorie balance: those with at least `body.complete-day-share` of the base daily target logged, or with nothing logged and a fast covering the whole day. A day marked as incompletely tracked never counts. Other days are left out, with their workouts, and so is any day more than `body.calorie-lookback` ago.",
           "reason": "The user has the Incomplete tracking switch for this; the app shouldn't guess on top of it.",
           "date": "2026-12-28"
+        },
+        {
+          "version": 3,
+          "text": "A past day counts towards the calorie balance when it has calories logged, or nothing logged and a fast covering the whole day, unless it is marked as incompletely tracked; however little is logged, only that mark leaves it out. Other days are left out, with their workouts, and so is any day more than `body.calorie-lookback` ago.",
+          "reason": "The user wants the run of days to end at the last incomplete day, not to skip it and carry on with older days.",
+          "date": "2026-12-28"
         }
       ],
-      "version": 3
+      "version": 4
     },
     {
       "id": "BODY-24",
@@ -438,7 +453,11 @@
     {
       "id": "body.calorie-lookback",
       "type": "duration",
-      "value": "14d"
+      "value": "14d",
+      "deprecation": {
+        "reason": "The user wants the run of days to end at the last incomplete day, not to skip it and carry on with older days.",
+        "date": "2026-12-28"
+      }
     },
     {
       "id": "body.usual-window",

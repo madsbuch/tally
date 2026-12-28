@@ -183,12 +183,14 @@ describe("calories over the tracked days", () => {
 
   // Spec: BODY-22
   // Spec: BODY-23
-  test("untracked days are left out, seven count, and old ones don't", () => {
-    const w = week.calorieWeek(input([1, 3, 4, 5, 6, 7, 8, 9].map((b) => meal(b, 12, 2100)), [meal(2, 12, 900)]), today, NOW);
-    expect(w.days).toHaveLength(7);
-    expect(w.days.map((d) => d.day)).not.toContain(shiftDay(today, -2));
-    expect(w.before).toBeCloseTo(600);
-    expect(week.calorieWeek(input([meal(15, 12, 5000)]), today, NOW).before).toBe(0);
+  test("it goes back seven days at most, and stops at the first untracked one", () => {
+    const days = (backs: number[]) =>
+      week.calorieWeek(input(backs.map((b) => meal(b, 12, 2100))), today, NOW).days.map((d) => d.day);
+    const back = (n: number) => shiftDay(today, -n);
+    expect(days([1, 2, 3, 4, 5, 6, 7, 8, 9])).toEqual([6, 5, 4, 3, 2, 1, 0].map(back));
+    // Not skipped: what's before the gap is out too.
+    expect(days([1, 2, 4, 5, 6])).toEqual([2, 1, 0].map(back));
+    expect(days([2, 3, 4])).toEqual([today]);
   });
 
   // Spec: BODY-24
@@ -205,8 +207,8 @@ describe("calories over the tracked days", () => {
     // Another file may have left its own.
     const had = await db.getSetting(SETTING_KEYS.calorieTarget);
     await db.setSetting(SETTING_KEYS.calorieTarget, "2000");
-    await eat("Feast", "2026-11-18T11:00:00.000Z", { calories: 3000 });
-    await eat("Creatine", "2026-11-19T11:00:00.000Z", { creatine_g: 5, calories: 0 });
+    await eat("Feast", "2026-11-19T11:00:00.000Z", { calories: 3000 });
+    await eat("Creatine", "2026-11-18T11:00:00.000Z", { creatine_g: 5, calories: 0 });
     expect(must((await load()).snap.calories, "week").before).toBeCloseTo(1000);
     // Spec: BODY-26
     await eat("Lunch", "2026-11-20T10:30:00.000Z", { calories: 500 });
@@ -218,28 +220,24 @@ describe("calories over the tracked days", () => {
     const stepAt = (i: number) => must(curve[i + 1], "after") - must(curve[i], "before");
     expect(stepAt(1)).toBeCloseTo(-250);
     expect(stepAt(3)).toBeCloseTo(500);
-    // However little is logged, only the mark leaves a day out. A fast across midnight
-    // doesn't make an empty day a fasted one; one over the whole day does.
+    // The supplement-only day ended the run; with a snack logged it goes on, to
+    // the 17th, fasted from midnight to midnight, but not the 16th, which a fast
+    // only touches.
     const counted = async () => must((await load()).snap.calories, "week").days.map((d) => d.day);
-    await eat("Only a snack", "2026-11-17T11:00:00.000Z", { calories: 900 });
-    await eat("A light day", "2026-11-16T11:00:00.000Z", { calories: 1100 });
-    const fast = (id: string, from: string, to: string) =>
-      sqlite.query("INSERT INTO fasts (id, started_at, ended_at, goal_hours) VALUES (?, ?, ?, 16)").run(id, from, to);
-    const overnight = newId("fasts");
-    const whole = newId("fasts");
-    fast(overnight, "2026-11-14T19:00:00.000Z", "2026-11-15T11:00:00.000Z");
-    fast(whole, "2026-11-12T19:00:00.000Z", "2026-11-14T06:00:00.000Z");
+    expect(await counted()).toEqual(["2026-11-19", "2026-11-20"]);
+    await eat("Only a snack", "2026-11-18T11:00:00.000Z", { calories: 300 });
+    const fast = newId("fasts");
+    sqlite
+      .query("INSERT INTO fasts (id, started_at, ended_at, goal_hours) VALUES (?, ?, ?, 36)")
+      .run(fast, "2026-11-16T19:00:00.000Z", "2026-11-18T10:00:00.000Z");
     const days = await counted();
-    await db.setDayIncomplete("2026-11-17", true);
-    const marked = await counted();
-    await db.setDayIncomplete("2026-11-17", false);
-    sqlite.query("DELETE FROM fasts WHERE id IN (?, ?)").run(overnight, whole);
-    expect(days).toEqual(["2026-11-13", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-20"]);
-    expect(marked).toEqual(days.filter((d) => d !== "2026-11-17"));
-    sqlite.exec("DELETE FROM food_entries WHERE title IN ('Only a snack', 'A light day')");
+    // The Incomplete tracking switch ends it there.
     await db.setDayIncomplete("2026-11-18", true);
-    expect(must((await load()).snap.calories, "week").days).toHaveLength(1);
+    const marked = await counted();
     await db.setDayIncomplete("2026-11-18", false);
+    sqlite.query("DELETE FROM fasts WHERE id = ?").run(fast);
+    expect(days).toEqual(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]);
+    expect(marked).toEqual(["2026-11-19", "2026-11-20"]);
     await db.deleteSetting(SETTING_KEYS.calorieTarget);
     expect((await load()).snap.calories).toBeNull();
     if (had != null) await db.setSetting(SETTING_KEYS.calorieTarget, had);

@@ -10,8 +10,6 @@ import { shiftDay } from "./daystamp";
 // Spec: BODY-22
 export const CALORIE_WINDOW_DAYS = 7;
 // Spec: BODY-23
-/** Tracked days further back than this are too old to count. */
-export const CALORIE_LOOKBACK_DAYS = 14;
 // Spec: BODY-24
 const USUAL = { windowDays: 28, minDays: 5 };
 
@@ -90,9 +88,12 @@ function usualRest(input: CalorieInput, today: string, share: number): number | 
 export function calorieWeek(input: CalorieInput, today: string, now: number): CalorieWeek {
   const { target } = input;
   const past: string[] = [];
-  for (let i = 1; i <= CALORIE_LOOKBACK_DAYS && past.length < CALORIE_WINDOW_DAYS - 1; i++) {
+  // Back from yesterday, up to the first day that isn't completely tracked:
+  // past a gap there's no telling what the balance was.
+  for (let i = 1; i < CALORIE_WINDOW_DAYS; i++) {
     const day = shiftDay(today, -i);
-    if (input.tracked(day)) past.unshift(day);
+    if (!input.tracked(day)) break;
+    past.unshift(day);
   }
   const on = (day: string) => (e: CalorieEvent) => e.day === day && e.at <= now;
   const nowShare = shareOf(today, now);

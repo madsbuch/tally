@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import type { BodySnapshot } from "../lib/body";
-import { CALORIE_LOOKBACK_DAYS, CALORIE_WINDOW_DAYS, startOf } from "../lib/calorieWeek";
+import { CALORIE_WINDOW_DAYS, startOf } from "../lib/calorieWeek";
 import type { CalorieWeek } from "../lib/calorieWeek";
 import { useGo } from "../lib/navigation";
 import { readLine } from "../lib/chartRead";
@@ -183,7 +183,7 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
               time of day, from your last four weeks.
             </p>
             <p>
-              <b>Week</b>: your last {CALORIE_WINDOW_DAYS} tracked days as one balance. Food
+              <b>Week</b>: your last days, up to {CALORIE_WINDOW_DAYS}, as one balance. Food
               moves it up, exercise moves it down, and every day takes your
               daily target{week ? `, ${target} kcal,` : ""} off. On the dotted
               line you&apos;re averaging the target; under it, less.
@@ -199,10 +199,10 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
             </p>
             <p>Tap a chart, or slide along it, to read a value.</p>
             <p>
-              Days you mark with &ldquo;Incomplete tracking&rdquo; in the Diary
-              don&apos;t count, and neither do days with nothing logged, unless
-              you fasted all day, or days more than {CALORIE_LOOKBACK_DAYS} days
-              old. Workouts count by their recorded calories.
+              It goes back up to {CALORIE_WINDOW_DAYS} days and stops at the first
+              incomplete one: marked with &ldquo;Incomplete tracking&rdquo; in the
+              Diary, or with nothing logged (unless you fasted all day). Workouts
+              count by their recorded calories.
             </p>
           </>
         }
