@@ -214,9 +214,10 @@ describe("calories over the tracked days", () => {
       performed_at: "2026-11-20T09:00:00.000Z", title: "Ride", description: null, calories_burned: 250,
       duration_min: 30, photo_path: null, icon: null, avg_hr: null,
     });
-    const items = must((await load()).snap.calories, "week").items;
-    expect(items.map((e) => [e.entry?.title, e.kcal])).toEqual([["Ride", -250], ["Lunch", 500]]);
-    expect(items[0]?.entry?.path).toStartWith("/entry/workout/workout_");
+    const curve = must((await load()).snap.calories, "week").todayCurve.map((p) => p.kcal);
+    const stepAt = (i: number) => must(curve[i + 1], "after") - must(curve[i], "before");
+    expect(stepAt(1)).toBeCloseTo(-250);
+    expect(stepAt(3)).toBeCloseTo(500);
     await db.setDayIncomplete("2026-11-18", true);
     expect(must((await load()).snap.calories, "week").days).toHaveLength(1);
     await db.setDayIncomplete("2026-11-18", false);

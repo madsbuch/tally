@@ -24,9 +24,6 @@ function weekday(day: string): string {
 }
 
 const HOUR = 3_600_000;
-/** Smaller than this moves nothing you'd see (black coffee, a pill), kcal. */
-const SHOWN_KCAL = 5;
-
 /** Today, midnight to midnight: burning down by the hour, a step for each entry, dashed to tonight. */
 function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
   const midnight = startOf(week.days[week.days.length - 1]?.day ?? "");
@@ -72,29 +69,6 @@ function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
             </span>
           ))}
       </div>
-    </div>
-  );
-}
-
-// Spec: BODY-26
-/** What moved today, newest first as in the Diary; tapping one opens it. */
-function DayItems({ week }: { week: CalorieWeek }) {
-  const go = useGo();
-  const shown = week.items.filter((e) => Math.abs(e.kcal) >= SHOWN_KCAL).reverse();
-  if (shown.length === 0) return null;
-  return (
-    <div className="day-items">
-      {shown.map((e, i) => {
-        const entry = e.entry;
-        return (
-          <button key={entry?.path ?? i} type="button" className="day-item" disabled={!entry} onClick={() => entry && go(entry.path)}>
-            <span aria-hidden>{entry?.glyph ?? "💊"}</span>
-            <span className="day-item-title">{entry?.title ?? "Supplement"}</span>
-            <span className="day-item-time">{clock(e.at)}</span>
-            <b className={e.kcal < 0 ? "day-item-down" : undefined}>{`${e.kcal < 0 ? "−" : "+"}${Math.abs(Math.round(e.kcal)).toLocaleString()}`}</b>
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -217,7 +191,6 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
             <>
               <div className="muted small level-caption day-caption">{dayCaption(week)}</div>
               <DayCurve week={week} now={snap.at} />
-              <DayItems week={week} />
             </>
           ) : (
             <>

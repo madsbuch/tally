@@ -20,8 +20,6 @@ export interface CalorieEvent {
   day: string;
   at: number;
   kcal: number;
-  /** The diary entry it is, for showing it; none for old supplement logs. */
-  entry?: { title: string; glyph: string; path: string };
 }
 
 export interface CalorieInput {
@@ -46,8 +44,6 @@ export interface CalorieWeek {
   target: number;
   /** Oldest first, today last. */
   days: CalorieDay[];
-  /** Today's entries in order, each with what it moved the day by: food up, exercise down. */
-  items: CalorieEvent[];
   /** The balance when today began. */
   before: number;
   /** Today from midnight to now: falling by the hour, a corner at each entry. */
@@ -130,5 +126,5 @@ export function calorieWeek(input: CalorieInput, today: string, now: number): Ca
     todayCurve.push({ t, kcal: at(t) });
   }
   todayCurve.push({ t: now, kcal: at(now) });
-  return { target, days, items, before, todayCurve, now: at(now), burnPerHour: target / 24, restOfDay, restFrom: usual == null ? "target" : "usual", tonight: balance };
+  return { target, days, before, todayCurve, now: at(now), burnPerHour: target / 24, restOfDay, restFrom: usual == null ? "target" : "usual", tonight: balance };
 }

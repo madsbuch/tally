@@ -27,7 +27,6 @@ import {
   todayStr,
 } from "./db";
 import { shiftDay } from "./daystamp";
-import { entryGlyph } from "./icons";
 import { calorieWeek } from "./calorieWeek";
 import type { CalorieEvent, CalorieWeek } from "./calorieWeek";
 import { cardioMinutes, getCardioTarget, getProteinTarget, loadGoalSettings } from "./goals";
@@ -284,12 +283,12 @@ function intakeFrom(
     garminDays,
     garminBalance,
   };
-  const take = (iso: string, day: string, title: string, n: Nutrients, creatine: boolean, entry?: CalorieEvent["entry"]) => {
+  const take = (iso: string, day: string, title: string, n: Nutrients, creatine: boolean) => {
     out.loggedDays.add(day);
     dose(out.caffeine, iso, n.caffeine_mg);
     dose(out.alcohol, iso, n.alcohol_g);
     if (n.carbs_g != null) dose(out.carbs, iso, Math.max(0, n.carbs_g - (n.fiber_g ?? 0)));
-    if (n.calories != null && n.calories > 0) out.calories.push({ day, at: Date.parse(iso), kcal: n.calories, ...(entry && { entry }) });
+    if (n.calories != null && n.calories > 0) out.calories.push({ day, at: Date.parse(iso), kcal: n.calories });
     dose(out.protein, iso, n.protein_g);
     if (creatine) add(out.creatineByDay, day, n.creatine_g);
     add(out.vitaminDByDay, day, n.vitamin_d_ug);
@@ -298,11 +297,7 @@ function intakeFrom(
     }
   };
   for (const e of entries) {
-    take(e.eaten_at, e.day ?? todayStr(new Date(e.eaten_at)), e.title, e.nutrients, isCreatineSupplement(e), {
-      title: e.title,
-      glyph: entryGlyph(e.icon, e.title, "meal"),
-      path: `/entry/meal/${e.id}`,
-    });
+    take(e.eaten_at, e.day ?? todayStr(new Date(e.eaten_at)), e.title, e.nutrients, isCreatineSupplement(e));
   }
   for (const l of supplementLogs) {
     const n: Nutrients = {};
@@ -315,12 +310,7 @@ function intakeFrom(
   for (const w of workouts) {
     dose(out.cardio, w.performed_at, cardioMinutes([w]));
     const day = w.day ?? todayStr(new Date(w.performed_at));
-    out.burned.push({
-      day,
-      at: Date.parse(w.performed_at),
-      kcal: w.calories_burned,
-      entry: { title: w.title, glyph: entryGlyph(w.icon, w.title, "workout"), path: `/entry/workout/${w.id}` },
-    });
+    out.burned.push({ day, at: Date.parse(w.performed_at), kcal: w.calories_burned });
     out.workouts.push({
       at: Date.parse(w.performed_at),
       durationMin: w.duration_min,
