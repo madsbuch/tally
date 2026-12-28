@@ -15,6 +15,10 @@ export const CALORIE_LOOKBACK_DAYS = 14;
 // Spec: BODY-24
 const USUAL = { windowDays: 28, minDays: 5 };
 
+// Spec: BODY-23
+/** A past day with less than this share of the target logged is taken as not fully logged. */
+export const COMPLETE_DAY_SHARE = 0.5;
+
 /** Something eaten or burned, on the local day it belongs to. */
 export interface CalorieEvent {
   day: string;

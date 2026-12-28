@@ -199,10 +199,11 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
             </p>
             <p>Tap a chart, or slide along it, to read a value.</p>
             <p>
-              Days with nothing logged, or marked as incomplete, are left out,
-              and nothing older than {CALORIE_LOOKBACK_DAYS} days counts. When a
-              day turns more than a week old it drops off. Workouts count by
-              their recorded calories.
+              Only fully tracked days count. A day is left out when it&apos;s
+              marked as incomplete in the Diary, when less than half your target
+              is logged on it, or when it&apos;s more than {CALORIE_LOOKBACK_DAYS} days
+              old. A whole day of fasting counts. Workouts count by their
+              recorded calories.
             </p>
           </>
         }

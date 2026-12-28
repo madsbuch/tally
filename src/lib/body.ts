@@ -27,7 +27,7 @@ import {
   todayStr,
 } from "./db";
 import { shiftDay } from "./daystamp";
-import { calorieWeek } from "./calorieWeek";
+import { COMPLETE_DAY_SHARE, calorieWeek } from "./calorieWeek";
 import type { CalorieEvent, CalorieWeek } from "./calorieWeek";
 import { cardioMinutes, getCardioTarget, getProteinTarget, loadGoalSettings } from "./goals";
 import { partnerOf } from "./readings";
@@ -174,6 +174,8 @@ export interface Intake {
   readings: FuelReading[];
   /** Local days inside a recorded fast: nothing logged there is nothing eaten. */
   fastedDays: Set<string>;
+  /** The ones a fast covers from midnight to midnight; an overnight fast covers none. */
+  fullFastDays: Set<string>;
   /** Garmin's own training read of recent days, newest first. */
   garminDays: GarminTrainingDay[];
   /** Garmin's own load focus, newest, with the day it's for. */
@@ -249,6 +251,7 @@ function intakeFrom(
   garminBalance: Intake["garminBalance"] = null,
   fastedDays: Set<string> = new Set(),
   incompleteDays: Set<string> = new Set(),
+  fullFastDays: Set<string> = new Set(),
 ): Intake {
   // Spelled out, so a new reserve that isn't listed here fails to compile.
   const byDay: Record<DailyKey, Map<string, number>> = {
@@ -280,6 +283,7 @@ function intakeFrom(
     nights: [],
     readings: fuelReadings(readings),
     fastedDays,
+    fullFastDays,
     garminDays,
     garminBalance,
   };
@@ -374,6 +378,19 @@ function fastedDaysOf(fasts: Fast[], startDay: string, endDay: string): Set<stri
   return out;
 }
 
+/** Of those, the days no part of which falls outside the fast. */
+function fullFastDaysOf(fasts: Fast[], startDay: string, endDay: string): Set<string> {
+  const out = new Set<string>();
+  for (const f of fasts) {
+    const from = Date.parse(f.started_at);
+    const to = f.ended_at ? Date.parse(f.ended_at) : Date.now();
+    for (const d of fastedDaysOf([f], startDay, endDay)) {
+      if (from <= startOf(d) && to >= startOf(shiftDay(d, 1))) out.add(d);
+    }
+  }
+  return out;
+}
+
 /** Everything logged from `startDay` through `endDay`, as doses. */
 export async function loadIntake(startDay: string, endDay: string): Promise<Intake> {
   const [entries, logs, workouts, sleep, readings, fasts, incomplete] = await Promise.all([
@@ -421,6 +438,7 @@ export async function loadIntake(startDay: string, endDay: string): Promise<Inta
     balance,
     fastedDaysOf(fasts, startDay, endDay),
     incomplete,
+    fullFastDaysOf(fasts, startDay, endDay),
   );
 }
 
@@ -946,13 +964,22 @@ function goalStoreOf(doses: Dose[], rate: GoalRate, atMs: number): GoalStore {
 // Spec: BODY-23
 function caloriesOf(intake: Intake, profile: BodyProfile, day: string, atMs: number): CalorieWeek | null {
   if (profile.calorieTarget == null) return null;
-  const eatenOn = new Set(intake.calories.map((e) => e.day));
+  const { calorieTarget: target } = profile;
+  const eatenOn = new Map<string, number>();
+  for (const e of intake.calories) eatenOn.set(e.day, (eatenOn.get(e.day) ?? 0) + e.kcal);
+  // A half-logged day would look like eating little, which is the one mistake
+  // this chart mustn't make: when in doubt, the day is left out.
+  const complete = (d: string) => {
+    const kcal = eatenOn.get(d);
+    if (intake.incompleteDays.has(d)) return false;
+    return kcal == null ? intake.fullFastDays.has(d) : kcal >= target * COMPLETE_DAY_SHARE;
+  };
   return calorieWeek(
     {
       eaten: intake.calories,
       burned: intake.burned,
-      tracked: (d) => (eatenOn.has(d) || intake.fastedDays.has(d)) && !intake.incompleteDays.has(d),
-      target: profile.calorieTarget,
+      tracked: complete,
+      target,
     },
     day,
     atMs,
