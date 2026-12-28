@@ -8,7 +8,10 @@ import type { HourlyLevel } from "../lib/body";
 import type { Point } from "../lib/bodyModel";
 import { shiftDay } from "../lib/daystamp";
 import { todayStr } from "../lib/db";
+import { nearestIndex, readLine } from "../lib/chartRead";
 import type { Band } from "../lib/storeModels";
+import ChartProbe from "./ChartProbe";
+import type { ChartReading } from "./ChartProbe";
 
 /** A number that glides to its new value instead of jumping. */
 export function useGlide(target: number, ms = 700): number {
@@ -55,6 +58,17 @@ export function dayLabel(day: string): string {
   });
 }
 
+/** A history's reading: the day nearest, its last point being today. */
+function dayReading(share: number, count: number, values: (i: number) => ChartReading["values"]): ChartReading {
+  const i = nearestIndex(count, share);
+  const ago = count - 1 - i;
+  return {
+    x: count > 1 ? i / (count - 1) : 0,
+    when: ago === 0 ? "today" : dayLabel(shiftDay(todayStr(), -ago)),
+    values: values(i),
+  };
+}
+
 const VB_W = 300;
 const VB_H = 100;
 
@@ -73,6 +87,7 @@ export function LevelCurve({
   minScale,
   marks = [],
   overlay,
+  read,
 }: {
   level: HourlyLevel;
   now: number;
@@ -93,7 +108,10 @@ export function LevelCurve({
     max: number;
     color: string;
     dots: { at: number; value: number; title: string }[];
+    read: (v: number) => string;
   };
+  /** A value as the reader sees it when tapping the curve: "42 mg". */
+  read: (v: number) => string;
 }) {
   const { series, from, to, doses } = level;
   const peak = Math.max(minScale, threshold != null ? threshold * 1.6 : 0, ...series.map((p) => p.amount));
@@ -204,6 +222,18 @@ export function LevelCurve({
             {mk.glyph}
           </span>
         ))}
+        <ChartProbe
+          read={(share) => {
+            const t = from + share * (to - from);
+            const at = (pts: Point[]) => readLine(pts.map((p) => ({ x: p.t, v: p.amount })), t);
+            const v = at(series);
+            const o = overlay ? at(overlay.series) : null;
+            if (v == null) return null;
+            const values = [{ text: read(v), y: y(v) / VB_H, color }];
+            if (overlay && o != null) values.push({ text: overlay.read(o), y: oy(o) / VB_H, color: overlay.color });
+            return { x: share, when: clockDay(t, now), values };
+          }}
+        />
       </div>
       <div className="level-ticks">
         {hourTicks(from, to, now).map((t) => (
@@ -245,6 +275,7 @@ export function StoreBar({
   thresholdLabel,
   scaleMax,
   since = `${STORE_SHOWN_DAYS} days ago`,
+  read,
 }: {
   fraction: number;
   series: number[];
@@ -256,6 +287,8 @@ export function StoreBar({
   scaleMax?: number;
   /** Left end of the history's axis. */
   since?: string;
+  /** A value of `series` in words: "82%". */
+  read: (v: number) => string;
 }) {
   // Starts empty and fills to where it is, so the eye reads it as a level.
   const [shown, setShown] = useState(0);
@@ -282,19 +315,29 @@ export function StoreBar({
         )}
       </div>
       {peak > 1e-6 && (
-        <svg className="store-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden>
-          {threshold != null && (
-            <line
-              x1={0}
-              x2={100}
-              y1={yOf(threshold * max)}
-              y2={yOf(threshold * max)}
-              className="level-threshold"
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
-          <polyline points={pts} vectorEffect="non-scaling-stroke" />
-        </svg>
+        <div className="spark-plot">
+          <svg className="store-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden>
+            {threshold != null && (
+              <line
+                x1={0}
+                x2={100}
+                y1={yOf(threshold * max)}
+                y2={yOf(threshold * max)}
+                className="level-threshold"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            <polyline points={pts} vectorEffect="non-scaling-stroke" />
+          </svg>
+          <ChartProbe
+            read={(share) =>
+              dayReading(share, series.length, (i) => {
+                const v = series[i] ?? 0;
+                return [{ text: read(v), y: yOf(v) / 30 }];
+              })
+            }
+          />
+        </div>
       )}
       <div className="level-axis">
         <span>{since}</span>
@@ -327,6 +370,7 @@ export function BandGauge({
   band,
   since,
   format = (n) => String(n),
+  read,
 }: {
   value: number;
   scaleMax: number;
@@ -340,6 +384,8 @@ export function BandGauge({
   band: Band;
   since?: string;
   format?: (n: number) => string;
+  /** A value of `series` in words, unit and all: "64 nmol/L". */
+  read: (n: number) => string;
 }) {
   const [shown, setShown] = useState(0);
   useEffect(() => {
@@ -379,20 +425,30 @@ export function BandGauge({
         ))}
       </div>
       {series.length > 1 && (
-        <svg className="store-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden>
-          {lines.map((n) => (
-            <line
-              key={n}
-              x1={0}
-              x2={100}
-              y1={yOf(n)}
-              y2={yOf(n)}
-              className="level-threshold"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-          <polyline points={pts} vectorEffect="non-scaling-stroke" />
-        </svg>
+        <div className="spark-plot">
+          <svg className="store-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden>
+            {lines.map((n) => (
+              <line
+                key={n}
+                x1={0}
+                x2={100}
+                y1={yOf(n)}
+                y2={yOf(n)}
+                className="level-threshold"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+            <polyline points={pts} vectorEffect="non-scaling-stroke" />
+          </svg>
+          <ChartProbe
+            read={(share) =>
+              dayReading(share, series.length, (i) => {
+                const v = series[i] ?? 0;
+                return [{ text: read(v), y: yOf(v) / 30 }];
+              })
+            }
+          />
+        </div>
       )}
       <div className="level-axis">
         <span>{since ?? `${STORE_SHOWN_DAYS} days ago`}</span>
@@ -406,26 +462,37 @@ export function BandGauge({
 export function MultiSpark({
   lines,
   since,
+  read,
 }: {
   lines: { values: number[]; color: string; label: string; dashed?: boolean }[];
   since: string;
+  read: (v: number) => string;
 }) {
   const max = Math.max(1e-6, ...lines.flatMap((l) => l.values));
   const yOf = (v: number) => 40 - (v / max) * 37;
   return (
     <div>
-      <svg className="store-spark multi-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
-        {lines.map((l) => (
-          <polyline
-            key={l.label}
-            points={l.values
-              .map((v, i) => `${((i / Math.max(1, l.values.length - 1)) * 100).toFixed(1)},${yOf(v).toFixed(1)}`)
-              .join(" ")}
-            style={{ stroke: l.color, strokeDasharray: l.dashed ? "3 3" : undefined }}
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-      </svg>
+      <div className="spark-plot">
+        <svg className="store-spark multi-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
+          {lines.map((l) => (
+            <polyline
+              key={l.label}
+              points={l.values
+                .map((v, i) => `${((i / Math.max(1, l.values.length - 1)) * 100).toFixed(1)},${yOf(v).toFixed(1)}`)
+                .join(" ")}
+              style={{ stroke: l.color, strokeDasharray: l.dashed ? "3 3" : undefined }}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </svg>
+        <ChartProbe
+          read={(share) =>
+            dayReading(share, Math.max(0, ...lines.map((l) => l.values.length)), (i) =>
+              lines.map((l) => ({ text: `${l.label} ${read(l.values[i] ?? 0)}`, y: yOf(l.values[i] ?? 0) / 40, color: l.color })),
+            )
+          }
+        />
+      </div>
       <div className="level-axis">
         <span>{since}</span>
         <span className="multi-spark-legend">

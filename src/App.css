@@ -2052,6 +2052,91 @@ textarea.chat-input {
   animation: fade-in 0.6s ease both;
 }
 
+/* The tap area reaches past the plot: some charts are only 30px tall. */
+.probe {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.probe::before {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}
+
+.probe-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--muted);
+  pointer-events: none;
+}
+
+.probe-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 2px solid var(--level, var(--text));
+  pointer-events: none;
+}
+
+.probe-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 2px 8px rgb(var(--shadow) / 0.16);
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.probe-label b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.probe-label b i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.probe-label span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chart-plot {
+  position: relative;
+}
+
+.spark-plot {
+  position: relative;
+  margin-top: 10px;
+}
+
+.spark-plot .store-spark {
+  margin-top: 0;
+}
+
 .level-axis {
   display: flex;
   justify-content: space-between;

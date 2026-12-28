@@ -62,6 +62,7 @@ export default function DigestionCard({
         color="var(--series-1)"
         glyph="🍝"
         minScale={600}
+        read={(v) => `${Math.round(v)} kcal`}
         marks={meal && meal.bedAt <= d.to ? [{ at: meal.bedAt, glyph: "🌙", title: "Usual bedtime" }] : []}
       />
     </div>

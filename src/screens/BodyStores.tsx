@@ -42,6 +42,8 @@ import {
   clockDay,
   dayLabel,
 } from "../components/BodyCharts";
+import ChartProbe from "../components/ChartProbe";
+import { nearestIndex } from "../lib/chartRead";
 import { CARDIO_SHOWN_DAYS, DAY_MS, SLEEP_SHOWN_NIGHTS } from "../lib/body";
 
 type Snap = BodySnapshot;
@@ -98,10 +100,7 @@ export function LabLink() {
 function goalCaption(s: GoalStore, unit: string, when: (ms: number) => string): string {
   const need = Math.round(s.needToday);
   if (need < 1) return s.aboveUntil == null ? "On the baseline." : `Nothing more needed today. Above the baseline until ${when(s.aboveUntil)}.`;
-  const before = Math.round(s.fromBefore);
-  const split =
-    before < 1 ? "" : before >= need ? ", all from earlier days" : `: ${need - before} for today and ${before} from earlier days`;
-  return `${need} ${unit} more today gets you to the baseline${split}.`;
+  return `${need} ${unit} more today gets you to the baseline.`;
 }
 
 // Spec: BODY-14
@@ -146,6 +145,7 @@ export function ProteinCard({ snap }: { snap: Snap }) {
         thresholdLabel="baseline"
         glyph="🥩"
         minScale={p.goal}
+        read={(v) => `${Math.round(v)} g`}
       />
     </div>
   );
@@ -196,6 +196,7 @@ export function CardioCard({ snap }: { snap: Snap }) {
         thresholdLabel="baseline"
         scaleMax={c.goal * GOAL_STORE_ROOM}
         since={`${CARDIO_SHOWN_DAYS} days ago`}
+        read={(v) => `${Math.round(v)} min`}
       />
     </div>
   );
@@ -240,6 +241,7 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
         threshold={BETA_ALANINE_WORKING}
         thresholdLabel={`+${working}%`}
         scaleMax={1}
+        read={(v) => `${Math.round(v * 100)}%`}
       />
     </div>
   );
@@ -296,6 +298,7 @@ export function Omega3Card({ snap }: { snap: Snap }) {
         series={o.series}
         band={o.band}
         format={(n) => `${n}%`}
+        read={(v) => `${v.toFixed(1)}%`}
       />
       <div className="store-links">
         {o.index < OMEGA3_TARGET && (
@@ -359,6 +362,7 @@ export function FerritinCard({ snap }: { snap: Snap }) {
       <BandGauge
         value={f.level}
         scaleMax={FERRITIN.scaleMax}
+        read={(v) => `${Math.round(v)} µg/L`}
         bands={FERRITIN_BANDS}
         ticks={[30, 50, 200]}
         lines={[30, 50]}
@@ -480,10 +484,12 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         thresholdLabel="ketosis"
         glyph="🍞"
         minScale={100}
+        read={(v) => `${Math.round(v)}%`}
         overlay={{
           series: g.ketoneCurve,
           max: ketonePeak * 1.1,
           color: "var(--series-2)",
+          read: (v) => `${v.toFixed(1)} mmol/L`,
           dots: g.checks
             .filter((c) => c.reading.ketone != null)
             .map((c) => ({
@@ -658,14 +664,23 @@ function MuscleSection({ snap }: { snap: Snap }) {
       </div>
       {values.length > 1 && (
         <>
-          <svg className="store-spark muscle-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
-            <polyline
-              points={values
-                .map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(1)},${(40 - v * 37).toFixed(1)}`)
-                .join(" ")}
-              vectorEffect="non-scaling-stroke"
+          <div className="spark-plot">
+            <svg className="store-spark muscle-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
+              <polyline
+                points={values
+                  .map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(1)},${(40 - v * 37).toFixed(1)}`)
+                  .join(" ")}
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            <ChartProbe
+              read={(share) => {
+                const v = values[nearestIndex(values.length, share)] ?? 0;
+                const at = g.muscleSinceMs + share * (snap.at - g.muscleSinceMs);
+                return { x: share, when: clockDay(at, snap.at), values: [{ text: `${Math.round(v * 100)}%`, y: (40 - v * 37) / 40 }] };
+              }}
             />
-          </svg>
+          </div>
           <div className="muscle-marks">
             {g.muscleWorkouts.map((w) => (
               <span
@@ -760,6 +775,7 @@ export function TrainingCard({ snap }: { snap: Snap }) {
         )}
       </div>
       <MultiSpark
+        read={(v) => String(Math.round(v))}
         since="60 days ago"
         lines={[
           { values: t.fitnessSeries, color: "var(--accent)", label: "chronic" },
@@ -897,6 +913,7 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
         band={s.band}
         since={`${SLEEP_SHOWN_NIGHTS} nights ago`}
         format={(n) => `${n} h`}
+        read={(v) => `${v.toFixed(1)} h`}
       />
     </div>
   );

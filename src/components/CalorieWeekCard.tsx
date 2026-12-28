@@ -7,7 +7,9 @@ import type { BodySnapshot } from "../lib/body";
 import { CALORIE_LOOKBACK_DAYS, CALORIE_WINDOW_DAYS, startOf } from "../lib/calorieWeek";
 import type { CalorieWeek } from "../lib/calorieWeek";
 import { useGo } from "../lib/navigation";
-import { SegPicker, clock } from "./BodyCharts";
+import { readLine } from "../lib/chartRead";
+import { SegPicker, clock, dayLabel } from "./BodyCharts";
+import ChartProbe from "./ChartProbe";
 import { Head } from "../screens/BodyStores";
 
 const W = 300;
@@ -61,13 +63,21 @@ function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
           {week.target.toLocaleString()} a day
         </span>
         <span className="level-dot" style={{ left: `${(x(now) / W) * 100}%`, top: `${(y(week.now) / H) * 100}%` }} />
+        <ChartProbe
+          read={(share) => {
+            const t = midnight + share * 24 * HOUR;
+            const end = midnight + 24 * HOUR;
+            const v = readLine([...week.todayCurve.map((c) => ({ x: c.t, v: c.kcal })), { x: end, v: week.tonight }], t);
+            return v == null ? null : { x: share, when: t === end ? "midnight" : clock(t), values: [{ text: side(v), y: y(v) / H }] };
+          }}
+        />
       </div>
       <div className="level-ticks week-plot">
         {[6, 12, 18].map((h) => (
-            <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
-              {clock(midnight + h * HOUR)}
-            </span>
-          ))}
+          <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
+            {clock(midnight + h * HOUR)}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -117,6 +127,17 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
           <path d={path(n, n + 1)} className="level-line-future" vectorEffect="non-scaling-stroke" />
         </svg>
         <span className="level-dot" style={{ left: `${(nowX / n) * 100}%`, top: `${(y(week.now) / H) * 100}%` }} />
+        <ChartProbe
+          read={(share) => {
+            // A tap anywhere in a day's column reads how that day ended.
+            const i = Math.min(n - 1, Math.floor(share * n));
+            const ahead = i === n - 1 && share * n > nowX;
+            const p = points[ahead ? n + 1 : i + 1];
+            if (!p) return null;
+            const when = ahead ? "midnight" : i === n - 1 ? "now" : `after ${dayLabel(week.days[i]?.day ?? "")}`;
+            return { x: p.x / n, when, values: [{ text: side(p.v), y: y(p.v) / H }] };
+          }}
+        />
       </div>
       <div className="week-days">
         {week.days.map((d, i) => (
@@ -130,10 +151,9 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
   );
 }
 
-/** Where the day ends if the rest of it goes as usual. */
-function usualCaption(week: CalorieWeek): string {
-  if (week.usualRest == null || round10(week.usualRest) === 0) return "";
-  return ` With the ${fmt(week.usualRest)} you usually eat from here, you end the day ${side(week.tonight + week.usualRest)}.`;
+/** Where the day ends if the rest of it goes as usual; how that's worked out is behind the ⓘ. */
+function tonightCaption(week: CalorieWeek): string {
+  return week.usualRest == null ? "" : `Usually ${side(week.tonight + week.usualRest)} by midnight.`;
 }
 
 // Spec: BODY-22
@@ -159,7 +179,8 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
               target is spread over 24 hours as the rate you burn, so the line
               falls by itself{week ? `, ${Math.round(week.burnPerHour)} kcal an hour` : ""}. Food moves it up and
               exercise down. The dashed part is where it goes if you eat nothing
-              more.
+              more. &ldquo;Usually&rdquo; adds what you tend to eat after this
+              time of day, from your last four weeks.
             </p>
             <p>
               <b>Week</b>: your last {CALORIE_WINDOW_DAYS} tracked days as one balance. Food
@@ -176,6 +197,7 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
               looks its best in the morning, after a night of burning and no
               food.
             </p>
+            <p>Tap a chart, or slide along it, to read a value.</p>
             <p>
               Days with nothing logged, or marked as incomplete, are left out,
               and nothing older than {CALORIE_LOOKBACK_DAYS} days counts. When a
@@ -188,20 +210,8 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
       {week && today ? (
         <>
           <SegPicker options={ZOOMS} value={zoom} onChange={setZoom} format={(z) => (z === 1 ? "Today" : "Week")} />
-          {zoom === 1 ? (
-            <>
-              <div className="muted small level-caption day-caption">{`Burning ${Math.round(week.burnPerHour)} kcal an hour.${usualCaption(week)}`}</div>
-              <DayCurve week={week} now={snap.at} />
-            </>
-          ) : (
-            <>
-              <div className="muted small level-caption day-caption">
-                {week.days.length > 1 && `${side(week.before)} before today.`.replace(/^e/, "E")}
-                {usualCaption(week)}
-              </div>
-              <WeekCurve week={week} />
-            </>
-          )}
+          <div className="muted small level-caption day-caption">{tonightCaption(week)}</div>
+          {zoom === 1 ? <DayCurve week={week} now={snap.at} /> : <WeekCurve week={week} />}
         </>
       ) : (
         <>

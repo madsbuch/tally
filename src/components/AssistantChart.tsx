@@ -1,7 +1,8 @@
 import type { ChartSpec } from "../lib/assistant";
+import ChartProbe from "./ChartProbe";
 
 /**
- * Small static SVG chart for assistant chat bubbles (bar or line, ≤3 series).
+ * Small SVG chart for assistant chat bubbles (bar or line, ≤3 series); tap to read a value.
  * Series colors are a fixed-order categorical set validated for CVD safety on
  * the card surface (green → blue → amber, never re-ordered). They're the
  * --series-* tokens in App.css, so each theme carries its own shades.
@@ -111,121 +112,134 @@ export default function AssistantChart({ chart }: { chart: ChartSpec }) {
           ))}
         </div>
       )}
-      <svg
-        viewBox={`0 0 ${W} ${M.top + PLOT_H + M.bottom}`}
-        style={{ width: "100%", height: "auto", display: "block" }}
-        role="img"
-        aria-label={chart.title}
-      >
-        {yTicks.map((t, i) => (
-          <g key={i}>
-            <line
-              x1={M.left}
-              x2={W - M.right}
-              y1={y(t)}
-              y2={y(t)}
-              stroke="var(--border)"
-              strokeWidth={1}
-              opacity={0.6}
-            />
-            <text
-              x={M.left - 5}
-              y={y(t) + 3}
-              textAnchor="end"
-              fontSize={9.5}
-              fill="var(--faint)"
-            >
-              {fmt(t)}
-            </text>
-          </g>
-        ))}
-
-        {type === "bar" &&
-          series.map((s, si) =>
-            s.values.map((v, i) => {
-              if (v == null) return null;
-              const x0 = xCenter(i) - groupW / 2 + si * (barW + barGap);
-              const top = Math.min(y(v), baseline);
-              const h = Math.max(1.5, Math.abs(baseline - y(v)));
-              return (
-                <g key={`${si}-${i}`}>
-                  <rect
-                    x={x0}
-                    y={top}
-                    width={barW}
-                    height={h}
-                    rx={2}
-                    fill={SERIES_COLORS[si]}
-                  />
-                  {showBarLabels && (
-                    <text
-                      x={x0 + barW / 2}
-                      y={top - 4}
-                      textAnchor="middle"
-                      fontSize={9.5}
-                      fill="var(--muted)"
-                    >
-                      {fmt(v)}
-                    </text>
-                  )}
-                </g>
-              );
-            }),
-          )}
-
-        {type === "line" &&
-          series.map((s, si) => (
-            <g key={si}>
-              {lineSegments(s.values).map((pts, j) => (
-                <polyline
-                  key={j}
-                  points={pts}
-                  fill="none"
-                  stroke={SERIES_COLORS[si]}
-                  strokeWidth={2}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-              ))}
-              {s.values.map((v, i) =>
-                v != null &&
-                (s.values[i - 1] == null || s.values[i + 1] == null) ? (
-                  // Mark isolated/endpoint samples so single points stay visible.
-                  <circle key={i} cx={xCenter(i)} cy={y(v)} r={2.5} fill={SERIES_COLORS[si]} />
-                ) : null,
-              )}
-              {(() => {
-                const lp = lastPoint(s.values);
-                if (!lp) return null;
-                return (
-                  <text
-                    x={Math.min(xCenter(lp.i) + 5, W - M.right)}
-                    y={y(lp.v) - 5}
-                    textAnchor="end"
-                    fontSize={9.5}
-                    fontWeight={650}
-                    fill="var(--muted)"
-                  >
-                    {fmt(lp.v)}
-                  </text>
-                );
-              })()}
+      <div className="chart-plot">
+        <svg
+          viewBox={`0 0 ${W} ${M.top + PLOT_H + M.bottom}`}
+          style={{ width: "100%", height: "auto", display: "block" }}
+          role="img"
+          aria-label={chart.title}
+        >
+          {yTicks.map((t, i) => (
+            <g key={i}>
+              <line
+                x1={M.left}
+                x2={W - M.right}
+                y1={y(t)}
+                y2={y(t)}
+                stroke="var(--border)"
+                strokeWidth={1}
+                opacity={0.6}
+              />
+              <text
+                x={M.left - 5}
+                y={y(t) + 3}
+                textAnchor="end"
+                fontSize={9.5}
+                fill="var(--faint)"
+              >
+                {fmt(t)}
+              </text>
             </g>
           ))}
 
-        {xIdx.map((i) => (
-          <text
-            key={i}
-            x={xCenter(i)}
-            y={M.top + PLOT_H + 14}
-            textAnchor={i === 0 ? "start" : i === x_labels.length - 1 ? "end" : "middle"}
-            fontSize={9.5}
-            fill="var(--faint)"
-          >
-            {x_labels[i]}
-          </text>
-        ))}
-      </svg>
+          {type === "bar" &&
+            series.map((s, si) =>
+              s.values.map((v, i) => {
+                if (v == null) return null;
+                const x0 = xCenter(i) - groupW / 2 + si * (barW + barGap);
+                const top = Math.min(y(v), baseline);
+                const h = Math.max(1.5, Math.abs(baseline - y(v)));
+                return (
+                  <g key={`${si}-${i}`}>
+                    <rect
+                      x={x0}
+                      y={top}
+                      width={barW}
+                      height={h}
+                      rx={2}
+                      fill={SERIES_COLORS[si]}
+                    />
+                    {showBarLabels && (
+                      <text
+                        x={x0 + barW / 2}
+                        y={top - 4}
+                        textAnchor="middle"
+                        fontSize={9.5}
+                        fill="var(--muted)"
+                      >
+                        {fmt(v)}
+                      </text>
+                    )}
+                  </g>
+                );
+              }),
+            )}
+
+          {type === "line" &&
+            series.map((s, si) => (
+              <g key={si}>
+                {lineSegments(s.values).map((pts, j) => (
+                  <polyline
+                    key={j}
+                    points={pts}
+                    fill="none"
+                    stroke={SERIES_COLORS[si]}
+                    strokeWidth={2}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                ))}
+                {s.values.map((v, i) =>
+                  v != null &&
+                  (s.values[i - 1] == null || s.values[i + 1] == null) ? (
+                    // Mark isolated/endpoint samples so single points stay visible.
+                    <circle key={i} cx={xCenter(i)} cy={y(v)} r={2.5} fill={SERIES_COLORS[si]} />
+                  ) : null,
+                )}
+                {(() => {
+                  const lp = lastPoint(s.values);
+                  if (!lp) return null;
+                  return (
+                    <text
+                      x={Math.min(xCenter(lp.i) + 5, W - M.right)}
+                      y={y(lp.v) - 5}
+                      textAnchor="end"
+                      fontSize={9.5}
+                      fontWeight={650}
+                      fill="var(--muted)"
+                    >
+                      {fmt(lp.v)}
+                    </text>
+                  );
+                })()}
+              </g>
+            ))}
+
+          {xIdx.map((i) => (
+            <text
+              key={i}
+              x={xCenter(i)}
+              y={M.top + PLOT_H + 14}
+              textAnchor={i === 0 ? "start" : i === x_labels.length - 1 ? "end" : "middle"}
+              fontSize={9.5}
+              fill="var(--faint)"
+            >
+              {x_labels[i]}
+            </text>
+          ))}
+        </svg>
+        <ChartProbe
+          read={(share) => {
+            const i = Math.max(0, Math.min(x_labels.length - 1, Math.floor((share * W - M.left) / slotW)));
+            const values = series.flatMap((s, si) => {
+              const v = s.values[i];
+              if (v == null) return [];
+              return [{ text: fmt(v), y: y(v) / (M.top + PLOT_H + M.bottom), color: SERIES_COLORS[si] }];
+            });
+            return values.length === 0 ? null : { x: xCenter(i) / W, when: x_labels[i] ?? "", values };
+          }}
+        />
+      </div>
     </div>
   );
 }

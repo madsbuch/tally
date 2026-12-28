@@ -236,6 +236,7 @@ export default function BodyPage() {
               thresholdLabel={`sleep · ${CAFFEINE_SLEEP_MG} mg`}
               glyph="☕"
               minScale={60}
+              read={(v) => `${Math.round(v)} mg`}
             />
           </div>
 
@@ -285,6 +286,7 @@ export default function BodyPage() {
                 color="var(--alcohol)"
                 glyph="🍷"
                 minScale={GRAMS_PER_DRINK}
+                read={(v) => `${v.toFixed(1)} g`}
               />
             )}
           </div>
@@ -338,6 +340,7 @@ export default function BodyPage() {
               threshold={CREATINE_WORKING}
               thresholdLabel={`${WORKING_PCT}%`}
               scaleMax={1}
+              read={(v) => `${Math.round(v * 100)}%`}
             />
           </div>
 
@@ -398,6 +401,7 @@ export default function BodyPage() {
             <BandGauge
               value={snap.vitaminD.level}
               scaleMax={150}
+              read={(v) => `${Math.round(v)} nmol/L`}
               bands={VITAMIN_D_BANDS}
               ticks={[30, VITAMIN_D_ENOUGH, VITAMIN_D_TARGET]}
               lines={[VITAMIN_D_ENOUGH, VITAMIN_D_TARGET]}

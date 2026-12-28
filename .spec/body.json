@@ -99,6 +99,15 @@
         "#BODY-25",
         "#BODY-26"
       ]
+    },
+    {
+      "id": "US-21",
+      "as": "someone looking at a chart with no scale beside it",
+      "want": "to tap the line where I am curious",
+      "soThat": "I can read the value there",
+      "requirements": [
+        "#BODY-27"
+      ]
     }
   ],
   "requirements": [
@@ -246,13 +255,19 @@
     },
     {
       "id": "BODY-16",
-      "text": "The protein and cardio stores never go below empty. Each says how much more today ends the day on its baseline, and how much of that is left over from earlier days; or, when nothing more is needed today, until when it stays above the baseline.",
-      "version": 2,
+      "text": "The protein and cardio stores never go below empty. Each says how much more today ends the day on its baseline; or, when nothing more is needed today, until when it stays above the baseline.",
+      "version": 3,
       "history": [
         {
           "version": 1,
           "text": "The protein and cardio stores never go below empty, so a missed day or week leaves no debt; each says when it runs out with nothing more logged and how much more would fill it.",
           "reason": "A baseline of 0 left the store empty most of the time, and the amount to fill it was more than the day's goal asks for. The store now has a baseline above empty, and the amount shown is what gets back to it.",
+          "date": "2026-12-28"
+        },
+        {
+          "version": 2,
+          "text": "The protein and cardio stores never go below empty. Each says how much more today ends the day on its baseline, and how much of that is left over from earlier days; or, when nothing more is needed today, until when it stays above the baseline.",
+          "reason": "The part left over from earlier days made no sense beside a curve that had been flat at empty: the card gives one amount.",
           "date": "2026-12-28"
         }
       ]
@@ -306,6 +321,10 @@
     {
       "id": "BODY-26",
       "text": "The calorie card has two views of the balance. Today, shown first, starts where the balance stood at midnight, falls by the base daily target spread evenly over the day, and moves at each diary entry's time, food up and exercise down. Week has one point a day."
+    },
+    {
+      "id": "BODY-27",
+      "text": "Tapping a line chart, or sliding along it, shows its value at that point with the time or day, for each line on it. It stays until something else is touched; scrolling past a chart doesn't open it. The coach's charts do the same."
     }
   ],
   "related": [
