@@ -66,11 +66,12 @@
       "id": "US-18",
       "as": "someone with a protein and a cardio goal",
       "want": "to see each as a store I spend from and fill again",
-      "soThat": "I can tell at a glance how long what I have done lasts",
+      "soThat": "I can tell at a glance whether I am keeping up and what it takes to catch up",
       "requirements": [
         "#BODY-14",
         "#BODY-15",
-        "#BODY-16"
+        "#BODY-16",
+        "#BODY-18"
       ]
     }
   ],
@@ -172,11 +173,29 @@
     },
     {
       "id": "BODY-14",
-      "text": "The Body tab shows protein as a store that holds at most one day's goal, `protein.daily-target`, and drains at a steady rate of that much a day; protein in logged entries fills it at the time it was eaten."
+      "text": "The Body tab shows protein as a store with a baseline of one day's goal, `protein.daily-target`, and room for twice that. It starts on the baseline and drains at a steady rate of one goal a day; protein in logged entries fills it at the time it was eaten.",
+      "version": 2,
+      "history": [
+        {
+          "version": 1,
+          "text": "The Body tab shows protein as a store that holds at most one day's goal, `protein.daily-target`, and drains at a steady rate of that much a day; protein in logged entries fills it at the time it was eaten.",
+          "reason": "A baseline of 0 left the store empty most of the time, and the amount to fill it was more than the day's goal asks for. The store now has a baseline above empty, and the amount shown is what gets back to it.",
+          "date": "2026-12-28"
+        }
+      ]
     },
     {
       "id": "BODY-15",
-      "text": "The Body tab shows cardio as a store that holds at most one week's goal, `cardio.weekly-target`, and drains at a steady rate of that much every 7 days; a workout that counts as cardio fills it by its full duration.",
+      "text": "The Body tab shows cardio as a store with a baseline of one week's goal, `cardio.weekly-target`, and room for twice that. It starts on the baseline and drains at a steady rate of one goal every 7 days; a workout that counts as cardio fills it by its full duration.",
+      "version": 2,
+      "history": [
+        {
+          "version": 1,
+          "text": "The Body tab shows cardio as a store that holds at most one week's goal, `cardio.weekly-target`, and drains at a steady rate of that much every 7 days; a workout that counts as cardio fills it by its full duration.",
+          "reason": "A baseline of 0 left the store empty most of the time, and the amount to fill it was more than the day's goal asks for. The store now has a baseline above empty, and the amount shown is what gets back to it.",
+          "date": "2026-12-28"
+        }
+      ],
       "related": [
         "summary#SUM-3",
         "summary#SUM-4"
@@ -184,7 +203,20 @@
     },
     {
       "id": "BODY-16",
-      "text": "The protein and cardio stores never go below empty, so a missed day or week leaves no debt; each says when it runs out with nothing more logged and how much more would fill it."
+      "text": "The protein and cardio stores never go below empty. Each says how much more today ends the day on its baseline, and how much of that is left over from earlier days; or, when nothing more is needed today, until when it stays above the baseline.",
+      "version": 2,
+      "history": [
+        {
+          "version": 1,
+          "text": "The protein and cardio stores never go below empty, so a missed day or week leaves no debt; each says when it runs out with nothing more logged and how much more would fill it.",
+          "reason": "A baseline of 0 left the store empty most of the time, and the amount to fill it was more than the day's goal asks for. The store now has a baseline above empty, and the amount shown is what gets back to it.",
+          "date": "2026-12-28"
+        }
+      ]
+    },
+    {
+      "id": "BODY-18",
+      "text": "A past day with nothing logged and no fast, or one marked as incompletely tracked, leaves the protein store where it was: it neither drains nor fills."
     },
     {
       "id": "BODY-17",

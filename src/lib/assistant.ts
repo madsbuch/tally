@@ -350,7 +350,7 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
       description:
         "What's in their body at one moment, modelled from the diary (the Body tab shows the same): " +
         `caffeine (mg in the body, and when it drops under ${CAFFEINE_SLEEP_MG} mg, roughly where it stops costing deep sleep), ` +
-        "alcohol (g, rough ‰, and when it's cleared), their protein goal as a store (g left; holds one day's goal and drains by it evenly over 24 h) and their cardio goal as one (minutes left; holds one week's goal and drains by it evenly over 7 days; neither goes below empty, so nothing is owed for a missed day or week), creatine (how full the muscle store is from supplements) and " +
+        "alcohol (g, rough ‰, and when it's cleared), their protein goal as a store (baseline one day's goal, drains one goal evenly over 24 h) and their cardio goal as one (baseline one week's goal, drains one goal evenly over 7 days): on the baseline is on track, below it is what they're behind by, never below empty; it dips below during the day until they eat, so go by the amount that ends today on the baseline, creatine (how full the muscle store is from supplements) and " +
         "vitamin D (estimated 25(OH)D blood level in nmol/L: a seasonal northern-European sun baseline plus logged intake, " +
         "pinned to the newest blood test in the library when there is one, otherwise it's an average, not their number; " +
         "includes the µg/day that keeps them over 50 / 75 nmol/L through winter), omega-3 index (%, target 8) and ferritin (µg/L), " +
@@ -1313,14 +1313,18 @@ export async function executeAssistantTool(
         cleared_at: b.alcohol.now > 0.1 ? stamp(b.alcohol.goneAt) : undefined,
       }),
       protein_store: compact({
-        g_left: round(b.protein.now, 0),
-        holds_and_drains_g_per_day: round(b.protein.goal, 0),
-        empty_at: b.protein.emptyAt == null ? "already empty" : localStamp(b.protein.emptyAt),
+        g_now: round(b.protein.now, 0),
+        baseline_g_which_drains_per_day: round(b.protein.goal, 0),
+        g_more_today_to_end_on_baseline: round(b.protein.needToday, 0),
+        g_of_that_from_earlier_days: round(b.protein.fromBefore, 0),
+        above_baseline_until: b.protein.aboveUntil == null ? undefined : localStamp(b.protein.aboveUntil),
       }),
       cardio_store: compact({
-        min_left: round(b.cardio.now, 0),
-        holds_and_drains_min_per_7_days: round(b.cardio.goal, 0),
-        empty_at: b.cardio.emptyAt == null ? "already empty" : localStamp(b.cardio.emptyAt),
+        min_now: round(b.cardio.now, 0),
+        baseline_min_which_drains_per_7_days: round(b.cardio.goal, 0),
+        min_more_today_to_end_on_baseline: round(b.cardio.needToday, 0),
+        min_of_that_from_earlier_days: round(b.cardio.fromBefore, 0),
+        above_baseline_until: b.cardio.aboveUntil == null ? undefined : localStamp(b.cardio.aboveUntil),
       }),
       creatine: compact({
         store_full_pct: round(b.creatine.fraction * 100, 0),

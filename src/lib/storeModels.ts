@@ -856,32 +856,51 @@ export function sleepDebt(nightsH: (number | null)[], needH: number): number[] {
 
 /**
  * A goal seen as a store: `goal` is spent evenly over every `periodMs`, and
- * what's logged fills it. It holds one period's goal, so a period's worth in
- * one go lasts exactly until the next is due, and more than that isn't banked.
- * It stops at empty: a missed period is gone, not owed.
+ * what's logged fills it. The baseline is one period's goal: meet the goal and
+ * the store stays around it, fall short and it sinks by what's missing. It
+ * holds twice that and stops at empty, so what's carried either way is at most
+ * one period's goal.
  */
 export interface GoalRate {
   goal: number;
   periodMs: number;
 }
 
+/** What the store can hold, in goals; the baseline is one. */
+export const GOAL_STORE_ROOM = 2;
+
+/** A stretch of time, epoch ms, `from` included and `to` not. */
+export interface Span {
+  from: number;
+  to: number;
+}
+
 // Spec: BODY-14
 // Spec: BODY-15
 // Spec: BODY-16
-/** What's in the store at each of `moments` (ascending). `doses` in any order. */
-export function goalStoreAt(doses: Dose[], { goal, periodMs }: GoalRate, moments: number[]): number[] {
-  const sorted = [...doses].sort((a, b) => a.at - b.at);
-  let level = 0;
-  let t = sorted[0]?.at ?? 0;
+// Spec: BODY-18
+/**
+ * What's in the store at each of `moments` (ascending). `doses` in any order.
+ * During `paused` spans nothing drains and doses don't count. Draining starts
+ * at `since`, or the first dose when that's earlier.
+ */
+export function goalStoreAt(doses: Dose[], { goal, periodMs }: GoalRate, moments: number[], paused: Span[] = [], since = Infinity): number[] {
+  const sorted = doses
+    .filter((d) => !paused.some((p) => d.at >= p.from && d.at < p.to))
+    .sort((a, b) => a.at - b.at);
+  let level = goal;
+  let t = Math.min(since, sorted[0]?.at ?? Infinity);
   let next = 0;
   const drainTo = (at: number) => {
-    level = Math.max(0, level - (goal * Math.max(0, at - t)) / periodMs);
-    t = Math.max(t, at);
+    if (at <= t) return;
+    const still = paused.reduce((sum, p) => sum + Math.max(0, Math.min(at, p.to) - Math.max(t, p.from)), 0);
+    level = Math.max(0, level - (goal * (at - t - still)) / periodMs);
+    t = at;
   };
   return moments.map((m) => {
     for (let d = sorted[next]; d && d.at <= m; d = sorted[++next]) {
       drainTo(d.at);
-      level = Math.min(goal, level + d.amount);
+      level = Math.min(goal * GOAL_STORE_ROOM, level + d.amount);
     }
     drainTo(m);
     return level;

@@ -14,6 +14,7 @@ import {
   FERRITIN,
   FERRITIN_BANDS,
   GLYCOGEN,
+  GOAL_STORE_ROOM,
   KETONES,
   LIVER_KETOSIS,
   OMEGA3,
@@ -94,12 +95,14 @@ export function LabLink() {
 // Stores
 // ---------------------------------------------------------------------------
 
-/** When a goal's store runs out, and what would fill it. */
-function goalCaption(s: GoalStore & { now: number }, unit: string, when: (ms: number) => string, lasts: string): string {
-  const room = Math.round(s.goal - s.now);
-  if (s.emptyAt == null) return `Empty. ${room} ${unit} fills it for ${lasts}.`;
-  const until = `Lasts until ${when(s.emptyAt)}.`;
-  return room < 1 ? `Full. ${until}` : `${until} ${room} ${unit} more fills it for ${lasts}.`;
+/** What it takes to end the day on a goal store's baseline, or how long it stays above. */
+function goalCaption(s: GoalStore, unit: string, when: (ms: number) => string): string {
+  const need = Math.round(s.needToday);
+  if (need < 1) return s.aboveUntil == null ? "On the baseline." : `Nothing more needed today. Above the baseline until ${when(s.aboveUntil)}.`;
+  const before = Math.round(s.fromBefore);
+  const split =
+    before < 1 ? "" : before >= need ? ", all from earlier days" : `: ${need - before} for today and ${before} from earlier days`;
+  return `${need} ${unit} more today gets you to the baseline${split}.`;
 }
 
 // Spec: BODY-14
@@ -112,18 +115,19 @@ export function ProteinCard({ snap }: { snap: Snap }) {
       <Head
         title="🥩 Protein"
         value={Math.round(p.now)}
-        unit={` of ${goal} g`}
+        unit=" g"
         info={
           <>
             <p>
               Your protein goal as a store. You spend {goal} g a day, a little
-              every hour, and what you eat fills it back up. Keep it from
-              running empty and you&apos;ve met the goal.
+              every hour, and what you eat fills it back up. The line is your
+              baseline, {goal} g: eat your goal and you end the day on it.
             </p>
             <p>
-              It holds one day&apos;s worth, so eating more than that at once
-              doesn&apos;t count toward later days. It never goes below empty
-              either: a day you missed isn&apos;t owed.
+              It dips overnight and climbs as you eat. What a day falls short
+              or goes over carries on to the next, up to one day&apos;s goal
+              either way. Past days with nothing logged, or marked as
+              incomplete, are skipped.
             </p>
             <p>
               This is a way of keeping count, not a measurement: the body
@@ -133,12 +137,14 @@ export function ProteinCard({ snap }: { snap: Snap }) {
         }
       />
       <div className="muted small level-caption">
-        {goalCaption(p, "g", (ms) => clockDay(ms, snap.at), "a day")}
+        {goalCaption(p, "g", (ms) => clockDay(ms, snap.at))}
       </div>
       <LevelCurve
         level={{ ...p, doses: p.doses.filter((d) => d.amount >= PROTEIN_MARK_G) }}
         now={snap.at}
         color="var(--series-3)"
+        threshold={p.goal}
+        thresholdLabel="baseline"
         glyph="🥩"
         minScale={p.goal}
       />
@@ -159,19 +165,18 @@ export function CardioCard({ snap }: { snap: Snap }) {
       <Head
         title="🏃 Cardio"
         value={Math.round(c.now)}
-        unit={` of ${goal} min`}
+        unit=" min"
         info={
           <>
             <p>
               Your cardio goal as a store. You spend {goal} minutes a week,
               about {Math.round(c.goal / 7)} a day, and every cardio workout
-              fills it by its full duration. Keep it from running empty and
-              you&apos;ve met the goal.
+              fills it by its full duration. The line is your baseline,{" "}
+              {goal} minutes: keep up with your goal and you stay around it.
             </p>
             <p>
-              It holds one week&apos;s worth, so a very long session
-              doesn&apos;t count past that. It never goes below empty either: a
-              week you missed isn&apos;t owed.
+              What you fall short or go over carries on, up to one
+              week&apos;s goal either way.
             </p>
             <p>
               A workout counts as cardio when its average heart rate is above{" "}
@@ -182,13 +187,15 @@ export function CardioCard({ snap }: { snap: Snap }) {
         }
       />
       <div className="muted small level-caption">
-        {goalCaption(c, "min", (ms) => (ms - snap.at < DAY_MS ? clockDay(ms, snap.at) : dayLabel(todayStr(new Date(ms)))), "a week")}
+        {goalCaption(c, "min", (ms) => (ms - snap.at < DAY_MS ? clockDay(ms, snap.at) : dayLabel(todayStr(new Date(ms)))))}
       </div>
       <StoreBar
-        fraction={c.now / c.goal}
+        fraction={c.now / (c.goal * GOAL_STORE_ROOM)}
         series={c.series}
         color="var(--series-2)"
-        scaleMax={c.goal}
+        threshold={1 / GOAL_STORE_ROOM}
+        thresholdLabel="baseline"
+        scaleMax={c.goal * GOAL_STORE_ROOM}
         since={`${CARDIO_SHOWN_DAYS} days ago`}
       />
     </div>
