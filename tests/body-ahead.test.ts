@@ -218,7 +218,7 @@ describe("calories over the tracked days", () => {
     const stepAt = (i: number) => must(curve[i + 1], "after") - must(curve[i], "before");
     expect(stepAt(1)).toBeCloseTo(-250);
     expect(stepAt(3)).toBeCloseTo(500);
-    // A few things logged is a day not fully logged, and a fast across midnight
+    // However little is logged, only the mark leaves a day out. A fast across midnight
     // doesn't make an empty day a fasted one; one over the whole day does.
     const counted = async () => must((await load()).snap.calories, "week").days.map((d) => d.day);
     await eat("Only a snack", "2026-11-17T11:00:00.000Z", { calories: 900 });
@@ -230,8 +230,12 @@ describe("calories over the tracked days", () => {
     fast(overnight, "2026-11-14T19:00:00.000Z", "2026-11-15T11:00:00.000Z");
     fast(whole, "2026-11-12T19:00:00.000Z", "2026-11-14T06:00:00.000Z");
     const days = await counted();
+    await db.setDayIncomplete("2026-11-17", true);
+    const marked = await counted();
+    await db.setDayIncomplete("2026-11-17", false);
     sqlite.query("DELETE FROM fasts WHERE id IN (?, ?)").run(overnight, whole);
-    expect(days).toEqual(["2026-11-13", "2026-11-16", "2026-11-18", "2026-11-20"]);
+    expect(days).toEqual(["2026-11-13", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-20"]);
+    expect(marked).toEqual(days.filter((d) => d !== "2026-11-17"));
     sqlite.exec("DELETE FROM food_entries WHERE title IN ('Only a snack', 'A light day')");
     await db.setDayIncomplete("2026-11-18", true);
     expect(must((await load()).snap.calories, "week").days).toHaveLength(1);

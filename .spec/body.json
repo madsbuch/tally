@@ -323,16 +323,22 @@
     },
     {
       "id": "BODY-23",
-      "text": "Only completely tracked past days count towards the calorie balance: those with at least `body.complete-day-share` of the base daily target logged, or with nothing logged and a fast covering the whole day. A day marked as incompletely tracked never counts. Other days are left out, with their workouts, and so is any day more than `body.calorie-lookback` ago.",
+      "text": "A past day counts towards the calorie balance when it has calories logged, or nothing logged and a fast covering the whole day, unless it is marked as incompletely tracked; however little is logged, only that mark leaves it out. Other days are left out, with their workouts, and so is any day more than `body.calorie-lookback` ago.",
       "history": [
         {
           "version": 1,
           "text": "A past day is tracked when it has calories logged or falls inside a fast, and is not marked as incompletely tracked. Other days are left out, with their workouts, and so is any day more than `body.calorie-lookback` ago.",
           "reason": "Half-logged days, and days an overnight fast touched, counted as eating little and showed a deficit that wasn't there. The card is for eating less, so only completely tracked days may count.",
           "date": "2026-12-28"
+        },
+        {
+          "version": 2,
+          "text": "Only completely tracked past days count towards the calorie balance: those with at least `body.complete-day-share` of the base daily target logged, or with nothing logged and a fast covering the whole day. A day marked as incompletely tracked never counts. Other days are left out, with their workouts, and so is any day more than `body.calorie-lookback` ago.",
+          "reason": "The user has the Incomplete tracking switch for this; the app shouldn't guess on top of it.",
+          "date": "2026-12-28"
         }
       ],
-      "version": 2
+      "version": 3
     },
     {
       "id": "BODY-24",
@@ -449,7 +455,11 @@
       "id": "body.complete-day-share",
       "type": "number",
       "value": 50,
-      "unit": "% of the daily target"
+      "unit": "% of the daily target",
+      "deprecation": {
+        "reason": "The user has the Incomplete tracking switch for this; the app shouldn't guess on top of it.",
+        "date": "2026-12-28"
+      }
     }
   ]
 }

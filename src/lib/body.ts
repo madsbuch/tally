@@ -27,7 +27,7 @@ import {
   todayStr,
 } from "./db";
 import { shiftDay } from "./daystamp";
-import { COMPLETE_DAY_SHARE, calorieWeek } from "./calorieWeek";
+import { calorieWeek } from "./calorieWeek";
 import type { CalorieEvent, CalorieWeek } from "./calorieWeek";
 import { cardioMinutes, getCardioTarget, getProteinTarget, loadGoalSettings } from "./goals";
 import { partnerOf } from "./readings";
@@ -964,22 +964,13 @@ function goalStoreOf(doses: Dose[], rate: GoalRate, atMs: number): GoalStore {
 // Spec: BODY-23
 function caloriesOf(intake: Intake, profile: BodyProfile, day: string, atMs: number): CalorieWeek | null {
   if (profile.calorieTarget == null) return null;
-  const { calorieTarget: target } = profile;
-  const eatenOn = new Map<string, number>();
-  for (const e of intake.calories) eatenOn.set(e.day, (eatenOn.get(e.day) ?? 0) + e.kcal);
-  // A half-logged day would look like eating little, which is the one mistake
-  // this chart mustn't make: when in doubt, the day is left out.
-  const complete = (d: string) => {
-    const kcal = eatenOn.get(d);
-    if (intake.incompleteDays.has(d)) return false;
-    return kcal == null ? intake.fullFastDays.has(d) : kcal >= target * COMPLETE_DAY_SHARE;
-  };
+  const eatenOn = new Set(intake.calories.map((e) => e.day));
   return calorieWeek(
     {
       eaten: intake.calories,
       burned: intake.burned,
-      tracked: complete,
-      target,
+      tracked: (d) => (eatenOn.has(d) || intake.fullFastDays.has(d)) && !intake.incompleteDays.has(d),
+      target: profile.calorieTarget,
     },
     day,
     atMs,
