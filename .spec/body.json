@@ -71,7 +71,7 @@
         "#BODY-14",
         "#BODY-15",
         "#BODY-16",
-        "#BODY-18"
+        "#BODY-19"
       ]
     }
   ],
@@ -216,7 +216,18 @@
     },
     {
       "id": "BODY-18",
-      "text": "A past day with nothing logged and no fast, or one marked as incompletely tracked, leaves the protein store where it was: it neither drains nor fills."
+      "text": "A past day with nothing logged and no fast, or one marked as incompletely tracked, leaves the protein store where it was: it neither drains nor fills.",
+      "deprecation": {
+        "reason": "The user wants every day counted: a day with nothing logged is a day with none eaten.",
+        "replacedBy": [
+          "#BODY-19"
+        ],
+        "date": "2026-12-28"
+      }
+    },
+    {
+      "id": "BODY-19",
+      "text": "Every day since the first one logged counts in the protein and cardio stores, also one with nothing logged or marked as incompletely tracked."
     },
     {
       "id": "BODY-17",

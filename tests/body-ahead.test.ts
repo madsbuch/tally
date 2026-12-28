@@ -154,16 +154,10 @@ describe("goals as stores", () => {
     expect(models.goalStoreAt(doses, daily, [5 * DAY, 10 * DAY])).toEqual([0, 60]);
   });
 
-  // Spec: BODY-18
-  test("a paused day neither drains nor fills", () => {
-    const doses = [{ at: 0, amount: 100 }, { at: 1.5 * DAY, amount: 90 }];
-    expect(models.goalStoreAt(doses, daily, [DAY, 2 * DAY, 2.5 * DAY], [{ from: DAY, to: 2 * DAY }])).toEqual([100, 100, 25]);
-  });
-
   // Spec: BODY-14
   // Spec: BODY-15
   // Spec: BODY-16
-  // Spec: BODY-18
+  // Spec: BODY-19
   test("the amount shown ends the day on the baseline", async () => {
     sqlite.exec("DELETE FROM food_entries; DELETE FROM workouts;");
     // Nothing logged ever: the whole goal is still to eat today.
@@ -172,24 +166,30 @@ describe("goals as stores", () => {
     expect(none.protein.needToday).toBeCloseTo(150);
     expect(none.cardio.needToday).toBeCloseTo(300 / 7);
 
-    // Local midnight on the 18th: on target that day, nothing logged on the 19th.
+    // Local midnight on the 18th: on target that day and the next.
     await eat("All of it", "2026-11-17T23:00:00.000Z", { protein_g: 150 });
+    // Nothing logged on the 19th is nothing eaten: empty at midnight, and still
+    // empty at 10:00 when the brioche goes in.
     await eat("Brioche", "2026-11-20T09:00:00.000Z", { protein_g: 40 });
-    await eat("Dinner to come", "2026-11-20T18:00:00.000Z", { protein_g: 50 });
     let p = (await load()).snap.protein;
+    expect(p.needToday).toBeCloseTo(150 + 14 * (150 / 24) - 40);
+    expect(p.fromBefore).toBeCloseTo(p.needToday - 110);
+    await eat("The 19th", "2026-11-18T23:00:00.000Z", { protein_g: 150 });
+    await eat("Dinner to come", "2026-11-20T18:00:00.000Z", { protein_g: 50 });
+    p = (await load()).snap.protein;
     expect(p.now).toBeCloseTo(150 - 75 + 40);
     expect(p.needToday).toBeCloseTo(110);
     expect(p.fromBefore).toBeCloseTo(0);
 
-    // A logged day 30 g short adds those 30; marked incomplete, it doesn't.
-    await eat("Too little", "2026-11-19T11:00:00.000Z", { protein_g: 120 });
+    // A day 30 g short adds those 30, marked incomplete or not.
+    sqlite.exec("UPDATE food_entries SET nutrients = '{\"protein_g\":120}' WHERE title = 'The 19th'");
     p = (await load()).snap.protein;
     expect(p.needToday).toBeCloseTo(140);
     expect(p.fromBefore).toBeCloseTo(30);
     await db.setDayIncomplete("2026-11-19", true);
     p = (await load()).snap.protein;
     await db.setDayIncomplete("2026-11-19", false);
-    expect(p.needToday).toBeCloseTo(110);
+    expect(p.needToday).toBeCloseTo(140);
 
     // Eating that much now does land on the baseline at midnight.
     const midnight = Date.parse("2026-11-20T23:00:00.000Z");

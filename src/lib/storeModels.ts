@@ -869,32 +869,23 @@ export interface GoalRate {
 /** What the store can hold, in goals; the baseline is one. */
 export const GOAL_STORE_ROOM = 2;
 
-/** A stretch of time, epoch ms, `from` included and `to` not. */
-export interface Span {
-  from: number;
-  to: number;
-}
-
 // Spec: BODY-14
 // Spec: BODY-15
 // Spec: BODY-16
-// Spec: BODY-18
+// Spec: BODY-19
 /**
  * What's in the store at each of `moments` (ascending). `doses` in any order.
- * During `paused` spans nothing drains and doses don't count. Draining starts
- * at `since`, or the first dose when that's earlier.
+ * Draining starts at `since`, or the first dose when that's earlier, and
+ * never pauses: a day with nothing logged is a day with none.
  */
-export function goalStoreAt(doses: Dose[], { goal, periodMs }: GoalRate, moments: number[], paused: Span[] = [], since = Infinity): number[] {
-  const sorted = doses
-    .filter((d) => !paused.some((p) => d.at >= p.from && d.at < p.to))
-    .sort((a, b) => a.at - b.at);
+export function goalStoreAt(doses: Dose[], { goal, periodMs }: GoalRate, moments: number[], since = Infinity): number[] {
+  const sorted = [...doses].sort((a, b) => a.at - b.at);
   let level = goal;
   let t = Math.min(since, sorted[0]?.at ?? Infinity);
   let next = 0;
   const drainTo = (at: number) => {
     if (at <= t) return;
-    const still = paused.reduce((sum, p) => sum + Math.max(0, Math.min(at, p.to) - Math.max(t, p.from)), 0);
-    level = Math.max(0, level - (goal * (at - t - still)) / periodMs);
+    level = Math.max(0, level - (goal * (at - t)) / periodMs);
     t = at;
   };
   return moments.map((m) => {

@@ -18,7 +18,6 @@ import {
   getSetting,
   listAllFasts,
   listDocuments,
-  listIncompleteDays,
   listBloodReadingsForRange,
   listFoodEntriesForRange,
   listSleepForRange,
@@ -116,7 +115,6 @@ import type {
   ReadingCheck,
   ReserveDef,
   GoalRate,
-  Span,
   WorkoutBurn,
 } from "./storeModels";
 import { isOneOf } from "./guards";
@@ -164,8 +162,6 @@ export interface Intake {
   readings: FuelReading[];
   /** Local days inside a recorded fast: nothing logged there is nothing eaten. */
   fastedDays: Set<string>;
-  /** Local days marked as incompletely tracked. */
-  incompleteDays: Set<string>;
   /** Garmin's own training read of recent days, newest first. */
   garminDays: GarminTrainingDay[];
   /** Garmin's own load focus, newest, with the day it's for. */
@@ -240,7 +236,6 @@ function intakeFrom(
   garminDays: GarminTrainingDay[] = [],
   garminBalance: Intake["garminBalance"] = null,
   fastedDays: Set<string> = new Set(),
-  incompleteDays: Set<string> = new Set(),
 ): Intake {
   // Spelled out, so a new reserve that isn't listed here fails to compile.
   const byDay: Record<DailyKey, Map<string, number>> = {
@@ -269,7 +264,6 @@ function intakeFrom(
     nights: [],
     readings: fuelReadings(readings),
     fastedDays,
-    incompleteDays,
     garminDays,
     garminBalance,
   };
@@ -363,7 +357,7 @@ function fastedDaysOf(fasts: Fast[], startDay: string, endDay: string): Set<stri
 
 /** Everything logged from `startDay` through `endDay`, as doses. */
 export async function loadIntake(startDay: string, endDay: string): Promise<Intake> {
-  const [entries, logs, workouts, sleep, readings, fasts, incomplete] = await Promise.all([
+  const [entries, logs, workouts, sleep, readings, fasts] = await Promise.all([
     listFoodEntriesForRange(startDay, endDay),
     listSupplementLogsForRange(startDay, endDay).catch(() => []),
     listWorkoutsForRange(startDay, endDay).catch(() => []),
@@ -372,7 +366,6 @@ export async function loadIntake(startDay: string, endDay: string): Promise<Inta
     // personal drain rate is fitted from.
     listBloodReadingsForRange(startDay, endDay).catch(() => []),
     listAllFasts().catch(() => []),
-    listIncompleteDays(startDay, endDay).catch(() => new Set<string>()),
   ]);
   const [details, days, balance] = await Promise.all([
     garminDetailsForWorkouts(workouts.map((w) => w.id)).catch(
@@ -407,7 +400,6 @@ export async function loadIntake(startDay: string, endDay: string): Promise<Inta
     garminDays,
     balance,
     fastedDaysOf(fasts, startDay, endDay),
-    incomplete,
   );
 }
 
@@ -908,9 +900,9 @@ function storeStart(doses: Dose[], atMs: number): number {
 }
 
 // Spec: BODY-16
-function goalStoreOf(doses: Dose[], rate: GoalRate, atMs: number, paused: Span[]): GoalStore {
+function goalStoreOf(doses: Dose[], rate: GoalRate, atMs: number): GoalStore {
   const day = todayStr(new Date(atMs));
-  const [now = rate.goal] = goalStoreAt(doses, rate, [atMs], paused, storeStart(doses, atMs));
+  const [now = rate.goal] = goalStoreAt(doses, rate, [atMs], storeStart(doses, atMs));
   const perMs = rate.goal / rate.periodMs;
   const start = startOf(day);
   const end = startOf(shiftDay(day, 1));
@@ -926,18 +918,6 @@ function goalStoreOf(doses: Dose[], rate: GoalRate, atMs: number, paused: Span[]
   };
 }
 
-// Spec: BODY-18
-/** Past days whose diary doesn't say what was eaten. */
-function untrackedDays(intake: Intake, day: string): Span[] {
-  const out: Span[] = [];
-  for (let i = STORE_DAYS; i >= 1; i--) {
-    const d = shiftDay(day, -i);
-    const tracked = (intake.loggedDays.has(d) || intake.fastedDays.has(d)) && !intake.incompleteDays.has(d);
-    if (!tracked) out.push({ from: startOf(d), to: startOf(shiftDay(d, 1)) });
-  }
-  return out;
-}
-
 // Spec: BODY-14
 function proteinOf(
   intake: Intake,
@@ -948,12 +928,11 @@ function proteinOf(
 ): BodySnapshot["protein"] {
   const rate = { goal: profile.proteinTargetG, periodMs: DAY_MS };
   const doses = intake.protein.filter((d) => d.at <= atMs);
-  const paused = untrackedDays(intake, todayStr(new Date(atMs)));
   const moments: number[] = [];
   for (let t = from; t <= to; t += CURVE_STEP_MS) moments.push(t);
-  const levels = goalStoreAt(doses, rate, moments, paused, storeStart(doses, atMs));
+  const levels = goalStoreAt(doses, rate, moments, storeStart(doses, atMs));
   return {
-    ...goalStoreOf(doses, rate, atMs, paused),
+    ...goalStoreOf(doses, rate, atMs),
     series: moments.map((t, i) => ({ t, amount: levels[i] ?? 0 })),
     doses: doses.filter((d) => d.at >= from),
     from,
@@ -966,7 +945,7 @@ function cardioOf(intake: Intake, profile: BodyProfile, atMs: number): BodySnaps
   const rate = { goal: profile.cardioTargetMin, periodMs: 7 * DAY_MS };
   const doses = intake.cardio.filter((d) => d.at <= atMs);
   const moments = Array.from({ length: CARDIO_SHOWN_DAYS + 1 }, (_, i) => atMs - (CARDIO_SHOWN_DAYS - i) * DAY_MS);
-  return { ...goalStoreOf(doses, rate, atMs, []), series: goalStoreAt(doses, rate, moments, [], storeStart(doses, atMs)) };
+  return { ...goalStoreOf(doses, rate, atMs), series: goalStoreAt(doses, rate, moments, storeStart(doses, atMs)) };
 }
 
 /** Nights of sleep debt shown. */

@@ -126,8 +126,8 @@ export function ProteinCard({ snap }: { snap: Snap }) {
             <p>
               It dips overnight and climbs as you eat. What a day falls short
               or goes over carries on to the next, up to one day&apos;s goal
-              either way. Past days with nothing logged, or marked as
-              incomplete, are skipped.
+              either way. A day with nothing logged counts as nothing
+              eaten.
             </p>
             <p>
               This is a way of keeping count, not a measurement: the body
