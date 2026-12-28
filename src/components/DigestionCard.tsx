@@ -1,7 +1,7 @@
 /** The Body tab's digestion card: food as a load that clears, like caffeine. */
 import type { BodySnapshot } from "../lib/body";
 import { DIGESTION_KCAL_PER_H } from "../lib/bodyModel";
-import type { LastMeal, PlanOutcome } from "../lib/bodyPlan";
+import type { LastMeal } from "../lib/bodyBedtime";
 import { Head } from "../screens/BodyStores";
 import { LevelCurve, clockDay, useGlide } from "./BodyCharts";
 
@@ -21,11 +21,9 @@ function lastMealCaption(m: LastMeal, now: number): string {
 export default function DigestionCard({
   snap,
   meal,
-  plan,
 }: {
   snap: BodySnapshot;
   meal: LastMeal | null;
-  plan?: PlanOutcome["digestion"] | undefined;
 }) {
   const d = snap.digestion;
   const kcal = useGlide(d.now);
@@ -65,7 +63,6 @@ export default function DigestionCard({
         glyph="🍝"
         minScale={600}
         marks={meal && meal.bedAt <= d.to ? [{ at: meal.bedAt, glyph: "🌙", title: "Usual bedtime" }] : []}
-        plan={plan}
       />
     </div>
   );

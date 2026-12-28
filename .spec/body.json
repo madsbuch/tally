@@ -13,8 +13,7 @@
       "requirements": [
         "#BODY-1",
         "#BODY-2",
-        "#BODY-6",
-        "#BODY-8"
+        "#BODY-6"
       ]
     },
     {
@@ -25,7 +24,11 @@
       "requirements": [
         "#BODY-8",
         "#BODY-9"
-      ]
+      ],
+      "deprecation": {
+        "reason": "The user asked for \"What if I have…\" to be removed.",
+        "date": "2026-12-28"
+      }
     },
     {
       "id": "US-15",
@@ -81,8 +84,7 @@
       "soThat": "a smaller or earlier meal is something I gain from and not something I go without",
       "requirements": [
         "#BODY-20",
-        "#BODY-21",
-        "#BODY-8"
+        "#BODY-21"
       ]
     }
   ],
@@ -162,11 +164,19 @@
           "date": "2026-12-28"
         }
       ],
-      "version": 2
+      "version": 2,
+      "deprecation": {
+        "reason": "The user asked for \"What if I have…\" to be removed.",
+        "date": "2026-12-28"
+      }
     },
     {
       "id": "BODY-9",
-      "text": "What is tried out this way is not logged or stored, and is gone when the user leaves the Body tab."
+      "text": "What is tried out this way is not logged or stored, and is gone when the user leaves the Body tab.",
+      "deprecation": {
+        "reason": "The user asked for \"What if I have…\" to be removed.",
+        "date": "2026-12-28"
+      }
     },
     {
       "id": "BODY-10",
@@ -298,7 +308,11 @@
     {
       "id": "body.plan-ahead",
       "type": "duration",
-      "value": "12h"
+      "value": "12h",
+      "deprecation": {
+        "reason": "Only BODY-8 used it.",
+        "date": "2026-12-28"
+      }
     },
     {
       "id": "body.nights-window",

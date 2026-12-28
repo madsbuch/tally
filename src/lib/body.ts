@@ -738,8 +738,6 @@ export interface BodySnapshot {
     muscleBand: Band;
     /** Muscle, 0..1, over the days in `muscleSinceMs`..now, every 15 minutes. */
     muscleSeries: number[];
-    /** Muscle, 0..1, over the same window as `curve`. */
-    muscleCurve: Point[];
     /** What workouts took out of muscle and carbs put back since `muscleSinceMs`, g. */
     muscleBurnedG: number;
     muscleRefilledG: number;
@@ -1098,16 +1096,8 @@ function drainFitOf(intake: Intake, weightKg: number, atMs: number): DrainFit | 
   return fit;
 }
 
-/**
- * Glycogen around `atMs`, from what was logged by then — and, for a what-if
- * (lib/bodyPlan.ts), carbs and workouts still to come.
- */
-export function glycogenOf(
-  intake: Intake,
-  profile: BodyProfile,
-  atMs: number,
-  planned: { carbs: Dose[]; workouts: WorkoutBurn[] } = { carbs: [], workouts: [] },
-): BodySnapshot["glycogen"] {
+/** Glycogen around `atMs`, from what was logged by then. */
+function glycogenOf(intake: Intake, profile: BodyProfile, atMs: number): BodySnapshot["glycogen"] {
   const from = atMs - GLYCOGEN_BACK_H * HOUR_MS;
   const to = atMs + GLYCOGEN_AHEAD_H * HOUR_MS;
   const warm = from - GLYCOGEN_WARMUP_H * HOUR_MS;
@@ -1123,8 +1113,8 @@ export function glycogenOf(
   const muscleSince = atMs - MUSCLE_SHOWN_DAYS * DAY_MS;
   // The chart's window is the last day; muscle's story is the last few.
   const run = simulateGlycogen({
-    carbs: [...carbs, ...planned.carbs],
-    workouts: [...workouts, ...planned.workouts],
+    carbs,
+    workouts,
     readings,
     fromMs: muscleSince,
     ledgerFromMs: muscleSince,
@@ -1145,7 +1135,6 @@ export function glycogenOf(
     muscleCapG: run.muscleCapG,
     muscleBand: bandOf(MUSCLE_BANDS, nowPoint?.muscle ?? 0),
     muscleSeries: run.points.filter((p) => p.t <= atMs).map((p) => p.muscle),
-    muscleCurve: points.map((p) => ({ t: p.t, amount: p.muscle })),
     muscleBurnedG: run.muscleBurnedG,
     muscleRefilledG: run.muscleRefilledG,
     muscleSinceMs: muscleSince,

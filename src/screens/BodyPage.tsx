@@ -11,10 +11,8 @@
  * goal's rate, filled by what's logged. Then glycogen, training load and sleep debt (BodyStores.tsx),
  * and fasting.
  *
- * On top, "What if I have…" lays a coffee, drink, meal or run that hasn't
- * happened over the curves; low stores have a button to ask the coach; and
- * the nights card holds coffee and drinks against the sleep
- * that followed.
+ * Low stores have a button to ask the coach, and the nights card holds coffee
+ * and drinks against the sleep that followed.
  *
  * All of it is read from the diary (lib/body.ts); nothing here is logged.
  */
@@ -66,21 +64,17 @@ import {
   TrainingCard,
 } from "./BodyStores";
 import FastingSection from "./FastingSection";
-import WhatIf from "../components/WhatIf";
 import NightsCard from "../components/NightsCard";
 import DigestionCard from "../components/DigestionCard";
 import AskCoach from "../components/AskCoach";
 import {
-  DEFAULT_CUP_MG,
-  DEFAULT_MEAL_KCAL,
   lastCup,
   lastMeal,
   nextBedtime,
-  planOutcome,
   usualCupMg,
   usualMealKcal,
-} from "../lib/bodyPlan";
-import type { LastCup, PlanItem } from "../lib/bodyPlan";
+} from "../lib/bodyBedtime";
+import type { LastCup } from "../lib/bodyBedtime";
 import { nightPatterns } from "../lib/bodyNights";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 
@@ -146,7 +140,6 @@ export default function BodyPage() {
     [intake, profile, now],
   );
 
-  const [planItems, setPlanItems] = useState<PlanItem[]>([]);
   const ahead = useMemo(() => {
     if (!intake || !profile) return null;
     const bedAt = nextBedtime(intake.nights, now);
@@ -155,13 +148,6 @@ export default function BodyPage() {
     const meal = bedAt == null ? null : lastMeal(intake, now, mealKcal, bedAt);
     return { bedAt, cupMg, mealKcal, meal, cup: bedAt == null ? null : lastCup(intake, profile, now, cupMg, bedAt) };
   }, [intake, profile, now]);
-  const plan = useMemo(
-    () =>
-      intake && profile && snap && planItems.length > 0
-        ? planOutcome(intake, profile, snap, planItems, ahead?.bedAt ?? null)
-        : null,
-    [intake, profile, snap, planItems, ahead],
-  );
   const patterns = useMemo(
     () => (intake && profile ? nightPatterns(intake, profile, Date.now()) : null),
     [intake, profile],
@@ -193,16 +179,6 @@ export default function BodyPage() {
         </div>
       ) : (
         <>
-          <WhatIf
-            items={planItems}
-            onChange={setPlanItems}
-            plan={plan}
-            snap={snap}
-            bedAt={ahead?.bedAt ?? null}
-            cupMg={ahead?.cupMg ?? DEFAULT_CUP_MG}
-            mealKcal={ahead?.mealKcal ?? DEFAULT_MEAL_KCAL}
-          />
-
           <div className="card level-card">
             <div className="level-head">
               <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
@@ -259,11 +235,10 @@ export default function BodyPage() {
               thresholdLabel={`sleep · ${CAFFEINE_SLEEP_MG} mg`}
               glyph="☕"
               minScale={60}
-              plan={plan?.caffeine}
             />
           </div>
 
-          <DigestionCard snap={snap} meal={ahead?.meal ?? null} plan={plan?.digestion} />
+          <DigestionCard snap={snap} meal={ahead?.meal ?? null} />
 
           <div className="card level-card">
             <div className="level-head">
@@ -300,14 +275,13 @@ export default function BodyPage() {
                       snap.alcohol.goneAt == null ? "in over two days" : `at ${clockDay(snap.alcohol.goneAt, now)}`
                     }`}
             </div>
-            {(snap.alcohol.doses.length > 0 || snap.alcohol.now >= 0.1 || plan?.alcohol) && (
+            {(snap.alcohol.doses.length > 0 || snap.alcohol.now >= 0.1) && (
               <LevelCurve
                 level={snap.alcohol}
                 now={now}
                 color="var(--alcohol)"
                 glyph="🍷"
                 minScale={GRAMS_PER_DRINK}
-                plan={plan?.alcohol}
               />
             )}
           </div>
@@ -445,7 +419,7 @@ export default function BodyPage() {
           <ReservesCard snap={snap} />
 
           <div className="section-title">Fuel</div>
-          <GlycogenCard snap={snap} plan={plan?.glycogen} />
+          <GlycogenCard snap={snap} />
 
           <div className="section-title">Training</div>
           <TrainingCard snap={snap} />

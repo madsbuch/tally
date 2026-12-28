@@ -31,7 +31,6 @@ import { formatAmount } from "../lib/nutrients";
 import { useGo } from "../lib/navigation";
 import InfoButton from "../components/InfoButton";
 import AskCoach from "../components/AskCoach";
-import type { PlanOutcome } from "../lib/bodyPlan";
 import {
   BandGauge,
   LevelCurve,
@@ -447,7 +446,7 @@ function drainWords(drain: number): string | null {
   return `about ${pct}% ${drain > 1 ? "faster" : "slower"} than`;
 }
 
-export function GlycogenCard({ snap, plan }: { snap: Snap; plan?: PlanOutcome["glycogen"] | undefined }) {
+export function GlycogenCard({ snap }: { snap: Snap }) {
   const g = snap.glycogen;
   const now = snap.at;
   const pct = Math.round(LIVER_KETOSIS * 100);
@@ -481,7 +480,6 @@ export function GlycogenCard({ snap, plan }: { snap: Snap; plan?: PlanOutcome["g
         thresholdLabel="ketosis"
         glyph="🍞"
         minScale={100}
-        plan={plan}
         overlay={{
           series: g.ketoneCurve,
           max: ketonePeak * 1.1,
