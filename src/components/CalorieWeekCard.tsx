@@ -18,7 +18,9 @@ const H = 110;
 const round10 = (v: number) => Math.round(v / 10) * 10;
 const fmt = (v: number) => Math.abs(round10(v)).toLocaleString(undefined, { maximumFractionDigits: 0 });
 const signed = (v: number) => (round10(v) === 0 ? "0" : `${v < 0 ? "−" : "+"}${fmt(v)}`);
-const side = (v: number) => (round10(v) === 0 ? "even" : `${fmt(v)} ${v < 0 ? "under" : "over"}`);
+const side = (v: number) => (round10(v) === 0 ? "even" : `${fmt(v)} ${v < 0 ? "ahead" : "over"}`);
+/** Ahead is green, over amber; even stays the text's own. */
+const tone = (v: number) => (round10(v) === 0 ? "var(--text)" : v < 0 ? "var(--accent)" : "var(--warn)");
 
 function weekday(day: string): string {
   const [y = 0, m = 1, d = 1] = day.split("-").map(Number);
@@ -40,7 +42,7 @@ function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
   const ahead = `M${nx},${y(week.now).toFixed(1)}L${W},${y(week.tonight).toFixed(1)}`;
   const limit = y(0);
   return (
-    <div className="level-chart" style={{ "--level": "var(--text)" }}>
+    <div className="level-chart" style={{ "--level": tone(week.now) }}>
       <div className="level-plot week-plot">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
           <clipPath id="day-over">
@@ -53,11 +55,11 @@ function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
             <g key={s} clipPath={`url(#day-${s})`} className={`week-${s}`}>
               <path d={`${line}L${nx},${limit}L0,${limit}Z`} />
               <path d={`${ahead}L${W},${limit}L${nx},${limit}Z`} className="week-ahead" />
+              <path d={line} className="level-line" vectorEffect="non-scaling-stroke" />
+              <path d={ahead} className="level-line-future" vectorEffect="non-scaling-stroke" />
             </g>
           ))}
           <line x1={0} x2={W} y1={limit} y2={limit} className="level-threshold" vectorEffect="non-scaling-stroke" />
-          <path d={line} className="level-line" vectorEffect="non-scaling-stroke" />
-          <path d={ahead} className="level-line-future" vectorEffect="non-scaling-stroke" />
         </svg>
         <span className="level-threshold-label day-limit" style={{ top: `calc(${(limit / H) * 100}% ${week.before > 0 ? "+ 3px" : "- 15px"})` }}>
           {week.target.toLocaleString()} a day
@@ -104,7 +106,7 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
       .join("");
   const area = (from: number, to: number) => `${path(from, to)}L${x(points[to]?.x ?? n)},${zero}L${x(points[from]?.x ?? 0)},${zero}Z`;
   return (
-    <div className="level-chart" style={{ "--level": "var(--text)" }}>
+    <div className="level-chart" style={{ "--level": tone(week.now) }}>
       <div className="level-plot week-plot">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
           <clipPath id="calories-over">
@@ -120,11 +122,11 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
             <g key={s} clipPath={`url(#calories-${s})`} className={`week-${s}`}>
               <path d={area(0, n)} />
               <path d={area(n, n + 1)} className="week-ahead" />
+              <path d={path(0, n)} className="level-line" vectorEffect="non-scaling-stroke" />
+              <path d={path(n, n + 1)} className="level-line-future" vectorEffect="non-scaling-stroke" />
             </g>
           ))}
           <line x1={0} x2={W} y1={zero} y2={zero} className="level-threshold" vectorEffect="non-scaling-stroke" />
-          <path d={path(0, n)} className="level-line" vectorEffect="non-scaling-stroke" />
-          <path d={path(n, n + 1)} className="level-line-future" vectorEffect="non-scaling-stroke" />
         </svg>
         <span className="level-dot" style={{ left: `${(nowX / n) * 100}%`, top: `${(y(week.now) / H) * 100}%` }} />
         <ChartProbe
@@ -143,7 +145,7 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
         {week.days.map((d, i) => (
           <span key={d.day}>
             {i === n - 1 ? "Today" : weekday(d.day)}
-            <b>{signed(d.result)}</b>
+            <b style={{ color: tone(d.result) }}>{signed(d.result)}</b>
           </span>
         ))}
       </div>
@@ -165,15 +167,15 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
     <div className="card level-card">
       <Head
         title="🍽️ Calories"
-        value={week ? fmt(week.now) : ""}
-        unit={!week ? "" : round10(week.now) === 0 ? " kcal" : ` ${week.now > 0 ? "over" : "under"} now`}
+        value={week ? <span style={{ color: tone(week.now) }}>{fmt(week.now)}</span> : ""}
+        unit={!week ? "" : round10(week.now) === 0 ? " kcal" : ` ${week.now > 0 ? "over" : "ahead"} now`}
         info={
           <>
             <p>
               Food moves the balance up and exercise moves it down. Your daily
               target{week ? `, ${target} kcal,` : ""} comes off evenly over 24 hours
               {week ? `, ${Math.round(week.burnPerHour)} an hour` : ""}. On the dotted line you&apos;re averaging your
-              target; under it, less. So a light Monday or a long run makes room
+              target; under it, you&apos;re ahead. So a light Monday or a long run makes room
               for the weekend.
             </p>
             <p>

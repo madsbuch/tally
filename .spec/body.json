@@ -376,7 +376,16 @@
     },
     {
       "id": "BODY-25",
-      "text": "The balance is given as under or over, never as calories left to eat."
+      "text": "The balance is given as ahead, in green, when less than the target was eaten, and as over, in amber, when more was; never as calories left to eat.",
+      "history": [
+        {
+          "version": 1,
+          "text": "The balance is given as under or over, never as calories left to eat.",
+          "reason": "\"Under\" sounded like something that shouldn't happen, when it is what the user wants.",
+          "date": "2026-12-28"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "BODY-26",
