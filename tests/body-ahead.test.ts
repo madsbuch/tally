@@ -2,13 +2,15 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { must } from "./helpers";
 import { sqlite } from "./testDb";
 
-// The Body tab's last cup and meal, own-nights comparison and goal stores,
+// The Body tab's last cup, calorie balance, own-nights comparison and goal stores,
 // through the real loader (lib/body.ts) on a real database.
 const db = await import("../src/lib/db");
 const body = await import("../src/lib/body");
 const bedtime = await import("../src/lib/bodyBedtime");
 const nights = await import("../src/lib/bodyNights");
 const model = await import("../src/lib/bodyModel");
+const { SETTING_KEYS } = await import("../src/lib/types");
+const week = await import("../src/lib/calorieWeek");
 const models = await import("../src/lib/storeModels");
 const { shiftDay } = await import("../src/lib/daystamp");
 const { newId } = await import("../src/lib/ids");
@@ -105,43 +107,68 @@ describe("your nights", () => {
   });
 });
 
-describe("digestion", () => {
-  // Spec: BODY-20
-  test("clears at a steady rate, so twice the food takes twice as long", () => {
-    expect(model.digestingAt([{ at: 0, amount: 600 }], [0, 2 * HOUR, 4 * HOUR, 9 * HOUR])).toEqual([600, 300, 0, 0]);
-    expect(model.digestedBy([{ at: 0, amount: 600 }], 0)).toBe(4 * HOUR);
-    expect(model.digestedBy([{ at: 0, amount: 1200 }], 0)).toBe(8 * HOUR);
-    // A meal on top of one still going waits its turn.
-    expect(model.digestedBy([{ at: 2 * HOUR, amount: 300 }, { at: 0, amount: 600 }], 0)).toBe(6 * HOUR);
+describe("calories over the tracked days", () => {
+  const today = "2026-11-20";
+  const at = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`).getTime();
+  const meal = (back: number, hour: number, kcal: number) => {
+    const day = shiftDay(today, -back);
+    return { day, at: at(day, hour), kcal };
+  };
+  const input = (eaten: ReturnType<typeof meal>[], burned: ReturnType<typeof meal>[] = []) => ({
+    eaten,
+    burned,
+    tracked: (d: string) => eaten.some((e) => e.day === d),
+    target: 2000,
   });
 
-  // Spec: BODY-20
-  // Spec: BODY-21
-  test("the last meal is clear by bed, and a later one isn't", async () => {
-    await eat("Brunch", "2026-11-20T10:00:00.000Z", { calories: 740, carbs_g: 31 });
-    const { intake, snap } = await load();
-    expect(snap.digestion.now).toBeCloseTo(590);
-    expect(snap.digestion.clearAt).toBeCloseTo(NOW + (590 / 150) * HOUR, -1);
-    const bed = NOW + 11 * HOUR;
-    const meal = bedtime.lastMeal(intake, NOW, 600, bed);
-    const at = must(meal.at, "a time");
-    expect(at).toBe(bed - 4 * HOUR);
-    const left = (kcal: number, t: number) =>
-      must(model.digestingAt([...body.recentDoses(intake.calories, NOW), { at: t, amount: kcal }], [bed])[0], "kcal");
-    expect(left(600, at)).toBeCloseTo(0);
-    expect(left(600, at + HOUR)).toBeCloseTo(150);
-
-    // Too late for a whole one: what still fits now does.
-    const soon = NOW + 5 * HOUR;
-    const late = bedtime.lastMeal(intake, NOW, 600, soon);
-    expect(late.at).toBeNull();
-    expect(late.roomNow).toBeCloseTo(750 - 590);
+  // Spec: BODY-22
+  test("light days and exercise make room for heavy ones", () => {
+    const w = week.calorieWeek(
+      input([meal(3, 12, 1700), meal(2, 12, 1650), meal(1, 12, 2500), meal(0, 9, 700)], [meal(2, 18, 300)]),
+      today,
+      NOW,
+    );
+    expect(w.days.map((d) => Math.round(d.result)).slice(0, 3)).toEqual([-300, -650, 500]);
+    expect(w.before).toBeCloseTo(-450);
+    // Too few days for a habit: the rest of the target is assumed.
+    expect(w.restFrom).toBe("target");
+    expect(w.tonight).toBeCloseTo(-450);
   });
 
-  test("a usual meal is the middle of the logged ones, snacks aside", async () => {
-    const { intake } = await load();
-    expect(bedtime.usualMealKcal(intake, NOW)).toBe(500);
-    expect(bedtime.usualMealKcal({ ...intake, calories: [] }, NOW)).toBe(600);
+  // Spec: BODY-22
+  // Spec: BODY-23
+  test("untracked days are left out, seven count, and old ones don't", () => {
+    const w = week.calorieWeek(input([1, 3, 4, 5, 6, 7, 8, 9].map((b) => meal(b, 12, 2100)), [meal(2, 12, 900)]), today, NOW);
+    expect(w.days).toHaveLength(7);
+    expect(w.days.map((d) => d.day)).not.toContain(shiftDay(today, -2));
+    expect(w.before).toBeCloseTo(600);
+    expect(week.calorieWeek(input([meal(15, 12, 5000)]), today, NOW).before).toBe(0);
+  });
+
+  // Spec: BODY-24
+  test("tonight goes by what's usually eaten after this time", () => {
+    const eaten = [1, 2, 3, 4, 5].flatMap((b) => [meal(b, 9, 500), meal(b, 19, 1400 + b * 100)]);
+    const w = week.calorieWeek(input([...eaten, meal(0, 9, 600)]), today, NOW);
+    expect(w.restFrom).toBe("usual");
+    expect(w.restOfDay).toBe(1700);
+    expect(w.tonight).toBeCloseTo(w.before + 600 + 1700 - 2000);
+  });
+
+  // Spec: BODY-23
+  test("a day marked incomplete, or with only a supplement, isn't tracked", async () => {
+    sqlite.exec("DELETE FROM food_entries;");
+    // Another file may have left its own.
+    const had = await db.getSetting(SETTING_KEYS.calorieTarget);
+    await db.setSetting(SETTING_KEYS.calorieTarget, "2000");
+    await eat("Feast", "2026-11-18T11:00:00.000Z", { calories: 3000 });
+    await eat("Creatine", "2026-11-19T11:00:00.000Z", { creatine_g: 5, calories: 0 });
+    expect(must((await load()).snap.calories, "week").before).toBeCloseTo(1000);
+    await db.setDayIncomplete("2026-11-18", true);
+    expect(must((await load()).snap.calories, "week").days).toHaveLength(1);
+    await db.setDayIncomplete("2026-11-18", false);
+    await db.deleteSetting(SETTING_KEYS.calorieTarget);
+    expect((await load()).snap.calories).toBeNull();
+    if (had != null) await db.setSetting(SETTING_KEYS.calorieTarget, had);
   });
 });
 

@@ -2303,6 +2303,49 @@ textarea.chat-input {
   }
 }
 
+/* Calories over the last tracked days: under the line is good. */
+.week-under {
+  fill: color-mix(in srgb, var(--series-1) 32%, transparent);
+}
+
+.week-over {
+  fill: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+
+.week-ahead {
+  opacity: 0.5;
+}
+
+/* Room for the dot at the end of the line. */
+.week-plot,
+.week-days {
+  margin-right: 8px;
+}
+
+.week-day {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.week-days {
+  display: flex;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.week-days span {
+  flex: 1;
+  text-align: center;
+}
+
+.week-days b {
+  display: block;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Your nights: a dot a night, caffeine at bedtime across, sleep up. */
 .nights-ylabel {
   margin: 10px 0 12px;

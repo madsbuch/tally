@@ -18,6 +18,7 @@ import {
   getSetting,
   listAllFasts,
   listDocuments,
+  listIncompleteDays,
   listBloodReadingsForRange,
   listFoodEntriesForRange,
   listSleepForRange,
@@ -26,7 +27,9 @@ import {
   todayStr,
 } from "./db";
 import { shiftDay } from "./daystamp";
-import { cardioMinutes, getCardioTarget, getProteinTarget } from "./goals";
+import { calorieWeek } from "./calorieWeek";
+import type { CalorieEvent, CalorieWeek } from "./calorieWeek";
+import { cardioMinutes, getCardioTarget, getProteinTarget, loadGoalSettings } from "./goals";
 import { partnerOf } from "./readings";
 import { garminDetailsForWorkouts, latestGarminLoadBalance, listGarminDaysForRange } from "./garminDb";
 import type { GarminLoadBalance } from "./schemas";
@@ -56,9 +59,6 @@ import {
   creatineDaysTo,
   creatineDaysUntilBelow,
   creatineStore,
-  digestedBy,
-  digestingAt,
-  digestionSeries,
   levelAt,
   promille,
   simulate,
@@ -144,8 +144,10 @@ export interface Intake {
   alcohol: Dose[];
   /** Net carbs (g) per entry, for glycogen. */
   carbs: Dose[];
-  /** Calories (kcal) per entry, for digestion. */
-  calories: Dose[];
+  /** Calories (kcal) per entry. */
+  calories: CalorieEvent[];
+  /** Local days marked as incompletely tracked. */
+  incompleteDays: Set<string>;
   /** Protein (g) per entry. */
   protein: Dose[];
   /** Minutes per workout that counts as cardio. */
@@ -241,6 +243,7 @@ function intakeFrom(
   garminDays: GarminTrainingDay[] = [],
   garminBalance: Intake["garminBalance"] = null,
   fastedDays: Set<string> = new Set(),
+  incompleteDays: Set<string> = new Set(),
 ): Intake {
   // Spelled out, so a new reserve that isn't listed here fails to compile.
   const byDay: Record<DailyKey, Map<string, number>> = {
@@ -259,6 +262,7 @@ function intakeFrom(
     alcohol: [],
     carbs: [],
     calories: [],
+    incompleteDays,
     protein: [],
     cardio: [],
     creatineByDay: new Map(),
@@ -278,7 +282,7 @@ function intakeFrom(
     dose(out.caffeine, iso, n.caffeine_mg);
     dose(out.alcohol, iso, n.alcohol_g);
     if (n.carbs_g != null) dose(out.carbs, iso, Math.max(0, n.carbs_g - (n.fiber_g ?? 0)));
-    dose(out.calories, iso, n.calories);
+    if (n.calories != null && n.calories > 0) out.calories.push({ day, at: Date.parse(iso), kcal: n.calories });
     dose(out.protein, iso, n.protein_g);
     if (creatine) add(out.creatineByDay, day, n.creatine_g);
     add(out.vitaminDByDay, day, n.vitamin_d_ug);
@@ -364,7 +368,7 @@ function fastedDaysOf(fasts: Fast[], startDay: string, endDay: string): Set<stri
 
 /** Everything logged from `startDay` through `endDay`, as doses. */
 export async function loadIntake(startDay: string, endDay: string): Promise<Intake> {
-  const [entries, logs, workouts, sleep, readings, fasts] = await Promise.all([
+  const [entries, logs, workouts, sleep, readings, fasts, incomplete] = await Promise.all([
     listFoodEntriesForRange(startDay, endDay),
     listSupplementLogsForRange(startDay, endDay).catch(() => []),
     listWorkoutsForRange(startDay, endDay).catch(() => []),
@@ -373,6 +377,7 @@ export async function loadIntake(startDay: string, endDay: string): Promise<Inta
     // personal drain rate is fitted from.
     listBloodReadingsForRange(startDay, endDay).catch(() => []),
     listAllFasts().catch(() => []),
+    listIncompleteDays(startDay, endDay).catch(() => new Set<string>()),
   ]);
   const [details, days, balance] = await Promise.all([
     garminDetailsForWorkouts(workouts.map((w) => w.id)).catch(
@@ -407,6 +412,7 @@ export async function loadIntake(startDay: string, endDay: string): Promise<Inta
     garminDays,
     balance,
     fastedDaysOf(fasts, startDay, endDay),
+    incomplete,
   );
 }
 
@@ -511,6 +517,8 @@ export interface BodyProfile {
   weightKnown: boolean;
   caffeineHalfLifeH: number;
   sleepNeedH: number;
+  /** Daily calorie target, kcal; null = none set. */
+  calorieTarget: number | null;
   /** Protein goal, g a day. */
   proteinTargetG: number;
   /** Cardio goal, minutes per 7 days. */
@@ -520,10 +528,11 @@ export interface BodyProfile {
 }
 
 export async function loadProfile(): Promise<BodyProfile> {
-  const [w, half, need, protein, cardio, docs] = await Promise.all([
+  const [w, half, need, goals, protein, cardio, docs] = await Promise.all([
     getLatestWeightKg().catch(() => null),
     getCaffeineHalfLife().catch(() => DEFAULT_CAFFEINE_HALF_LIFE_H),
     getSleepNeed().catch(() => SLEEP.defaultNeedH),
+    loadGoalSettings().catch(() => ({ base: null })),
     getProteinTarget().catch(() => DEFAULT_PROTEIN_TARGET_G),
     getCardioTarget().catch(() => DEFAULT_CARDIO_TARGET_MIN),
     listDocuments().catch(() => []),
@@ -534,6 +543,7 @@ export async function loadProfile(): Promise<BodyProfile> {
     weightKnown: w != null,
     caffeineHalfLifeH: half,
     sleepNeedH: need,
+    calorieTarget: goals.base,
     proteinTargetG: protein,
     cardioTargetMin: cardio,
     labs: {
@@ -632,11 +642,8 @@ export interface BodySnapshot {
     /** When it's all cleared; `at` when there's none. */
     goneAt: number | null;
   };
-  /** Calories still being digested, kcal. */
-  digestion: HourlyLevel & {
-    /** When it's all cleared; `at` when it is. */
-    clearAt: number;
-  };
+  /** The last tracked days' calories against the target; null = no target set. */
+  calories: CalorieWeek | null;
   /** The day's protein goal as a store, g. */
   protein: HourlyLevel & GoalStore;
   /** The week's cardio goal as a store, minutes; `series` is one a day. */
@@ -822,8 +829,6 @@ export function snapshotOf(
   const aDoses = recentDoses(intake.alcohol, atMs);
   const alcoholNow = levelAt(aDoses, ak, atMs);
 
-  const meals = recentDoses(intake.calories, atMs);
-
   const day = todayStr(new Date(atMs));
   const creatineDays = daily(intake.creatineByDay, day, STORE_DAYS);
   const creatine = creatineStore(creatineDays, profile.weightKg);
@@ -858,14 +863,7 @@ export function snapshotOf(
       // "Gone" is under a tenth of a gram, not exactly zero.
       goneAt: whenBelow(aDoses, ak, 0.1, atMs),
     },
-    digestion: {
-      now: digestingAt(meals, [atMs])[0] ?? 0,
-      series: digestionSeries(meals, from, to),
-      doses: inWindow(meals),
-      from,
-      to,
-      clearAt: digestedBy(meals, atMs),
-    },
+    calories: caloriesOf(intake, profile, day, atMs),
     protein: proteinOf(intake, profile, atMs, from, to),
     cardio: cardioOf(intake, profile, atMs),
     creatine: {
@@ -936,6 +934,22 @@ function goalStoreOf(doses: Dose[], rate: GoalRate, atMs: number): GoalStore {
     fromBefore: Math.max(0, needToday - forToday),
     aboveUntil: now > rate.goal ? atMs + (now - rate.goal) / perMs : null,
   };
+}
+
+// Spec: BODY-23
+function caloriesOf(intake: Intake, profile: BodyProfile, day: string, atMs: number): CalorieWeek | null {
+  if (profile.calorieTarget == null) return null;
+  const eatenOn = new Set(intake.calories.map((e) => e.day));
+  return calorieWeek(
+    {
+      eaten: intake.calories,
+      burned: intake.workouts.map((w) => ({ day: w.day, at: w.at, kcal: w.kcal ?? 0 })),
+      tracked: (d) => (eatenOn.has(d) || intake.fastedDays.has(d)) && !intake.incompleteDays.has(d),
+      target: profile.calorieTarget,
+    },
+    day,
+    atMs,
+  );
 }
 
 // Spec: BODY-14

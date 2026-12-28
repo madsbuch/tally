@@ -1,14 +1,12 @@
 /**
- * The usual bedtime, and the latest a usual coffee or meal can go in and still
- * leave you clear by then. Asks the same models as the Body tab (lib/body.ts).
+ * The usual bedtime, and the latest a usual coffee can go in and still leave
+ * you clear by then. Asks the same models as the Body tab (lib/body.ts).
  */
 import {
   CAFFEINE_SLEEP_MG,
   DAY_MS,
-  DIGESTION_KCAL_PER_H,
   HOUR_MS,
   caffeineKinetics,
-  digestingAt,
   simulate,
 } from "./bodyModel";
 import { recentDoses } from "./body";
@@ -17,8 +15,6 @@ import { offsetMinOf } from "./daystamp";
 
 /** A cup, when the diary has none to go by, mg. */
 const DEFAULT_CUP_MG = 90;
-/** A meal, when the diary has none to go by, kcal. */
-const DEFAULT_MEAL_KCAL = 600;
 
 function median(values: number[]): number | null {
   const s = [...values].sort((a, b) => a - b);
@@ -94,33 +90,4 @@ export function lastCup(intake: Intake, profile: BodyProfile, now: number, mg: n
     at = t;
   }
   return { mg, bedAt, at };
-}
-
-/** Under this it's a snack, not a meal. */
-const MEAL_MIN_KCAL = 300;
-const MEAL_WINDOW_DAYS = 60;
-
-/** This person's usual meal, kcal: the median of the meals they logged. */
-export function usualMealKcal(intake: Intake, now: number): number {
-  const meals = intake.calories.filter(
-    (d) => d.amount >= MEAL_MIN_KCAL && d.at <= now && d.at > now - MEAL_WINDOW_DAYS * DAY_MS,
-  );
-  return Math.round((median(meals.map((d) => d.amount)) ?? DEFAULT_MEAL_KCAL) / 50) * 50;
-}
-
-export interface LastMeal {
-  kcal: number;
-  bedAt: number;
-  /** Latest time for it; null when even one now wouldn't be cleared by bed. */
-  at: number | null;
-  /** The most that can be eaten now and be cleared by bed, kcal. */
-  roomNow: number;
-}
-
-// Spec: BODY-21
-/** The latest a `kcal` meal can be eaten and be digested by `bedAt`. */
-export function lastMeal(intake: Intake, now: number, kcal: number, bedAt: number): LastMeal {
-  const left = digestingAt(recentDoses(intake.calories, now), [now])[0] ?? 0;
-  const roomNow = Math.max(0, ((bedAt - now) / HOUR_MS) * DIGESTION_KCAL_PER_H - left);
-  return { kcal, bedAt, roomNow, at: roomNow < kcal ? null : bedAt - (kcal / DIGESTION_KCAL_PER_H) * HOUR_MS };
 }

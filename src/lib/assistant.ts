@@ -350,7 +350,7 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
       description:
         "What's in their body at one moment, modelled from the diary (the Body tab shows the same): " +
         `caffeine (mg in the body, and when it drops under ${CAFFEINE_SLEEP_MG} mg, roughly where it stops costing deep sleep), ` +
-        "alcohol (g, rough ‰, and when it's cleared), calories still being digested (at a rough 150 kcal an hour; lower is nearer to clear, not running out), their protein goal as a store (baseline one day's goal, drains one goal evenly over 24 h) and their cardio goal as one (baseline one week's goal, drains one goal evenly over 7 days): on the baseline is on track, below it is what they're behind by, never below empty; it dips below during the day until they eat, so go by the amount that ends today on the baseline, creatine (how full the muscle store is from supplements) and " +
+        "alcohol (g, rough ‰, and when it's cleared), their calorie balance over the last 7 tracked days (eaten − workouts − daily target, negative = under, which is where they want to be; light days and exercise make room for heavier ones; call it under or over, never calories left to eat), their protein goal as a store (baseline one day's goal, drains one goal evenly over 24 h) and their cardio goal as one (baseline one week's goal, drains one goal evenly over 7 days): on the baseline is on track, below it is what they're behind by, never below empty; it dips below during the day until they eat, so go by the amount that ends today on the baseline, creatine (how full the muscle store is from supplements) and " +
         "vitamin D (estimated 25(OH)D blood level in nmol/L: a seasonal northern-European sun baseline plus logged intake, " +
         "pinned to the newest blood test in the library when there is one, otherwise it's an average, not their number; " +
         "includes the µg/day that keeps them over 50 / 75 nmol/L through winter), omega-3 index (%, target 8) and ferritin (µg/L), " +
@@ -1312,10 +1312,16 @@ export async function executeAssistantTool(
         promille_rough: round(b.alcohol.promille, 2),
         cleared_at: b.alcohol.now > 0.1 ? stamp(b.alcohol.goneAt) : undefined,
       }),
-      digesting: compact({
-        kcal: round(b.digestion.now, 0),
-        clear_at: b.digestion.clearAt > b.at ? localStamp(b.digestion.clearAt) : "already clear",
-      }),
+      calorie_balance: b.calories
+        ? compact({
+            daily_target: b.calories.target,
+            days_counted: b.calories.days.map((d) => `${d.day}: ${round(d.result, 0)}`),
+            before_today: round(b.calories.before, 0),
+            eaten_today: round(b.calories.days[b.calories.days.length - 1]?.eaten ?? 0, 0),
+            usually_eaten_after_this_time: b.calories.restFrom === "usual" ? round(b.calories.restOfDay, 0) : undefined,
+            expected_tonight: round(b.calories.tonight, 0),
+          })
+        : "no calorie target set",
       protein_store: compact({
         g_now: round(b.protein.now, 0),
         baseline_g_which_drains_per_day: round(b.protein.goal, 0),

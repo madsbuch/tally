@@ -85,6 +85,25 @@
       "requirements": [
         "#BODY-20",
         "#BODY-21"
+      ],
+      "deprecation": {
+        "reason": "Clearing by bedtime made sleep the point; what matters to the user is staying under the daily calorie target, evened out over the week.",
+        "replacedBy": [
+          "#US-20"
+        ],
+        "date": "2026-12-28"
+      }
+    },
+    {
+      "id": "US-20",
+      "as": "someone who wants to stay under a daily calorie target",
+      "want": "to see my last days as one balance that eating raises and exercise lowers",
+      "soThat": "eating less early in the week and training make room for the weekend",
+      "requirements": [
+        "#BODY-22",
+        "#BODY-23",
+        "#BODY-24",
+        "#BODY-25"
       ]
     }
   ],
@@ -265,11 +284,44 @@
     },
     {
       "id": "BODY-20",
-      "text": "The Body tab shows how many of the logged calories are still being digested, cleared at a steady `body.digestion-rate` whatever the amount, and when they are all cleared."
+      "text": "The Body tab shows how many of the logged calories are still being digested, cleared at a steady `body.digestion-rate` whatever the amount, and when they are all cleared.",
+      "deprecation": {
+        "reason": "Clearing by bedtime made sleep the point; what matters to the user is staying under the daily calorie target, evened out over the week.",
+        "replacedBy": [
+          "#BODY-22"
+        ],
+        "date": "2026-12-28"
+      }
     },
     {
       "id": "BODY-21",
-      "text": "It says the latest time a usual meal can be eaten and be cleared by the usual bedtime; when that has passed, it says how much can still be eaten now and be cleared by then."
+      "text": "It says the latest time a usual meal can be eaten and be cleared by the usual bedtime; when that has passed, it says how much can still be eaten now and be cleared by then.",
+      "deprecation": {
+        "reason": "Clearing by bedtime made sleep the point; what matters to the user is staying under the daily calorie target, evened out over the week.",
+        "replacedBy": [
+          "#BODY-24"
+        ],
+        "date": "2026-12-28"
+      }
+    },
+    {
+      "id": "BODY-22",
+      "text": "The Body tab shows the calorie balance over the last `body.calorie-days` tracked days, today included: calories eaten, less those of workouts, less the base daily target for each day. At 0 the days average the target; corrections to single days do not count.",
+      "related": [
+        "diary/calorie-goal#GOAL-2"
+      ]
+    },
+    {
+      "id": "BODY-23",
+      "text": "A past day is tracked when it has calories logged or falls inside a fast, and is not marked as incompletely tracked. Other days are left out, with their workouts, and so is any day more than `body.calorie-lookback` ago."
+    },
+    {
+      "id": "BODY-24",
+      "text": "It says where the balance would be tonight if the rest of the day goes as usual: the median eaten after this time of day on the tracked days of the last `body.usual-window`, or up to the target with fewer than `body.usual-min-days` of them."
+    },
+    {
+      "id": "BODY-25",
+      "text": "The balance is given as under or over, never as calories left to eat."
     }
   ],
   "related": [
@@ -338,7 +390,33 @@
       "id": "body.digestion-rate",
       "type": "number",
       "value": 150,
-      "unit": "kcal per hour"
+      "unit": "kcal per hour",
+      "deprecation": {
+        "reason": "Only BODY-20 used it.",
+        "date": "2026-12-28"
+      }
+    },
+    {
+      "id": "body.calorie-days",
+      "type": "number",
+      "value": 7,
+      "unit": "days"
+    },
+    {
+      "id": "body.calorie-lookback",
+      "type": "duration",
+      "value": "14d"
+    },
+    {
+      "id": "body.usual-window",
+      "type": "duration",
+      "value": "28d"
+    },
+    {
+      "id": "body.usual-min-days",
+      "type": "number",
+      "value": 5,
+      "unit": "days"
     }
   ]
 }
