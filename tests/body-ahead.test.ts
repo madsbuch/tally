@@ -175,10 +175,9 @@ describe("calories over the tracked days", () => {
     expect(w.now).toBeCloseTo(-450 + 700 - 1000);
     const steps = w.todayCurve.map((p) => Math.round(p.kcal));
     expect(steps).toEqual([-450, -1200, -500, -750]);
+    // Spec: BODY-24
     // Nothing more goes in by itself: it only falls from here.
     expect(w.tonight).toBeCloseTo(-750 - 1000);
-    // Too few days to say what's usual.
-    expect(w.usualRest).toBeNull();
   });
 
   // Spec: BODY-22
@@ -191,14 +190,6 @@ describe("calories over the tracked days", () => {
     // Not skipped: what's before the gap is out too.
     expect(days([1, 2, 4, 5, 6])).toEqual([2, 1, 0].map(back));
     expect(days([2, 3, 4])).toEqual([today]);
-  });
-
-  // Spec: BODY-24
-  test("what's usually eaten after this time is known, and not drawn in", () => {
-    const eaten = [1, 2, 3, 4, 5].flatMap((b) => [meal(b, 9, 500), meal(b, 19, 1400 + b * 100)]);
-    const w = week.calorieWeek(input([...eaten, meal(0, 9, 600)]), today, NOW);
-    expect(w.usualRest).toBe(1700);
-    expect(w.tonight).toBeCloseTo(w.before + 600 - 2000);
   });
 
   // Spec: BODY-23

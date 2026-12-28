@@ -151,11 +151,6 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
   );
 }
 
-/** Where the day ends if the rest of it goes as usual; how that's worked out is behind the ⓘ. */
-function tonightCaption(week: CalorieWeek): string {
-  return week.usualRest == null ? "" : `Eat as usual and you'll be ${side(week.tonight + week.usualRest)} at midnight.`;
-}
-
 // Spec: BODY-22
 // Spec: BODY-24
 // Spec: BODY-25
@@ -190,8 +185,6 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
               <b>Today</b> starts where those days left you at midnight.{" "}
               <b>Week</b> has a point a day; the number under each is what that
               day did. The dashed part is where it goes with nothing more eaten.
-              &ldquo;As usual&rdquo; is what you tend to eat after this time of
-              day, from your last four weeks.
             </p>
             <p>
               The number is lowest in the morning, after a night of burning and
@@ -203,7 +196,6 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
       {week && today ? (
         <>
           <SegPicker options={ZOOMS} value={zoom} onChange={setZoom} format={(z) => (z === 1 ? "Today" : "Week")} />
-          <div className="muted small level-caption day-caption">{tonightCaption(week)}</div>
           {zoom === 1 ? <DayCurve week={week} now={snap.at} /> : <WeekCurve week={week} />}
         </>
       ) : snap.profile.calorieTarget != null ? (

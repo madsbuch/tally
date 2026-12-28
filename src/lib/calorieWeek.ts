@@ -10,9 +10,6 @@ import { shiftDay } from "./daystamp";
 
 // Spec: BODY-22
 export const CALORIE_WINDOW_DAYS = 7;
-// Spec: BODY-23
-// Spec: BODY-24
-const USUAL = { windowDays: 28, minDays: 5 };
 
 export interface CalorieEvent {
   day: string;
@@ -53,8 +50,6 @@ export interface CalorieWeek {
   burnPerHour: number;
   /** The balance at midnight if nothing more is eaten. */
   tonight: number;
-  /** What this person usually eats after this time of day; null = too few days to say. */
-  usualRest: number | null;
 }
 
 /** Local midnight at the start of a day. */
@@ -70,20 +65,6 @@ function shareOf(day: string, at: number): number {
 
 const sum = (events: CalorieEvent[]) => events.reduce((total, e) => total + e.kcal, 0);
 
-// Spec: BODY-24
-/** What is usually eaten after this time of day: the median of recent tracked days. */
-function usualRest(input: CalorieInput, today: string, share: number): number | null {
-  const rests: number[] = [];
-  for (let i = 1; i <= USUAL.windowDays; i++) {
-    const day = shiftDay(today, -i);
-    if (input.tracked(day)) rests.push(sum(input.eaten.filter((e) => e.day === day && shareOf(day, e.at) > share)));
-  }
-  if (rests.length < USUAL.minDays) return null;
-  rests.sort((a, b) => a - b);
-  const mid = rests.length / 2;
-  return ((rests[Math.floor(mid)] ?? 0) + (rests[Math.ceil(mid) - 1] ?? 0)) / 2;
-}
-
 // Spec: BODY-22
 // Spec: BODY-23
 export function calorieWeek(input: CalorieInput, today: string, now: number): CalorieWeek {
@@ -98,7 +79,6 @@ export function calorieWeek(input: CalorieInput, today: string, now: number): Ca
   }
   const on = (day: string) => (e: CalorieEvent) => e.day === day && e.at <= now;
   const nowShare = shareOf(today, now);
-  const usual = usualRest(input, today, nowShare);
   const days: CalorieDay[] = [];
   let balance = 0;
   let before = 0;
@@ -134,6 +114,5 @@ export function calorieWeek(input: CalorieInput, today: string, now: number): Ca
     nowShare,
     burnPerHour: target / 24,
     tonight: balance - target * (1 - nowShare),
-    usualRest: usual,
   };
 }

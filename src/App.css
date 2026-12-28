@@ -2397,10 +2397,6 @@ textarea.chat-input {
   fill: color-mix(in srgb, var(--warn) 45%, transparent);
 }
 
-.day-caption {
-  margin-top: 10px;
-}
-
 .day-limit {
   left: 0;
   right: auto;

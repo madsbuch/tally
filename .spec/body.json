@@ -363,7 +363,16 @@
     },
     {
       "id": "BODY-24",
-      "text": "From now on its curve shows what happens if nothing more is eaten, falling by the target's rate until tonight. In words it adds what is usually eaten after this time of day, the median on the tracked days of the last `body.usual-window`, and where that would end the day; with fewer than `body.usual-min-days` of them it says nothing about it."
+      "text": "From now on its curve shows what happens if nothing more is eaten, falling by the target's rate until tonight. It makes no guess at what will be eaten.",
+      "history": [
+        {
+          "version": 1,
+          "text": "From now on its curve shows what happens if nothing more is eaten, falling by the target's rate until tonight. In words it adds what is usually eaten after this time of day, the median on the tracked days of the last `body.usual-window`, and where that would end the day; with fewer than `body.usual-min-days` of them it says nothing about it.",
+          "reason": "The user wants only the chart: the line about how the day usually ends confused more than it helped.",
+          "date": "2026-12-28"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "BODY-25",
@@ -468,13 +477,21 @@
     {
       "id": "body.usual-window",
       "type": "duration",
-      "value": "28d"
+      "value": "28d",
+      "deprecation": {
+        "reason": "The user wants only the chart: the line about how the day usually ends confused more than it helped.",
+        "date": "2026-12-28"
+      }
     },
     {
       "id": "body.usual-min-days",
       "type": "number",
       "value": 5,
-      "unit": "days"
+      "unit": "days",
+      "deprecation": {
+        "reason": "The user wants only the chart: the line about how the day usually ends confused more than it helped.",
+        "date": "2026-12-28"
+      }
     },
     {
       "id": "body.complete-day-share",

@@ -1439,7 +1439,6 @@ export async function executeAssistantTool(
               reads: "negative = under, positive = over, their daily target across the days shown",
               daily_target: week.target,
               days: week.days.map((d) => `${d.day}: ${round(d.result, 0)}`),
-              shown_as_usually_by_midnight: week.usualRest == null ? undefined : round(week.tonight + week.usualRest, 0),
             })
           : b.profile.calorieTarget == null
             ? "no calorie target set, so no chart"
