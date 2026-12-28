@@ -77,6 +77,7 @@ import {
   localStamp,
   parseLocalMoment,
 } from "./body";
+import { eveningAhead } from "./bodyBedtime";
 import { GRAMS_PER_DRINK } from "./bodyModel";
 import { TRAINING } from "./storeModels";
 import { shiftDay } from "./daystamp";
@@ -350,7 +351,7 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
       description:
         "What's in their body at one moment, modelled from the diary (the Body tab shows the same): " +
         `caffeine (mg in the body, and when it drops under ${CAFFEINE_SLEEP_MG} mg, roughly where it stops costing deep sleep), ` +
-        "alcohol (g, rough ‰, and when it's cleared), calories still being digested (at a rough 150 kcal an hour; lower is nearer to clear, not running out), their calorie balance over the last 7 tracked days (eaten − workouts − daily target, negative = under, which is where they want to be; light days and exercise make room for heavier ones; call it under or over, never calories left to eat), their protein goal as a store (baseline one day's goal, drains one goal evenly over 24 h) and their cardio goal as one (baseline one week's goal, drains one goal evenly over 7 days): on the baseline is on track, below it is what they're behind by, never below empty; it dips below during the day until they eat, so go by the amount that ends today on the baseline, creatine (how full the muscle store is from supplements) and " +
+        "alcohol (g, rough ‰, and when it's cleared), creatine (how full the muscle store is from supplements) and " +
         "vitamin D (estimated 25(OH)D blood level in nmol/L: a seasonal northern-European sun baseline plus logged intake, " +
         "pinned to the newest blood test in the library when there is one, otherwise it's an average, not their number; " +
         "includes the µg/day that keeps them over 50 / 75 nmol/L through winter), omega-3 index (%, target 8) and ferritin (µg/L), " +
@@ -358,6 +359,7 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
         "(folate, iodine, B12, A, E, K as % of full), glycogen (liver and muscle %, muscle in grams with what workouts took and carbs put back over the last 4 days (muscle is unmeasured, so speak of it as full / ready / drawn down / low) and the blood ketones that liver predicts; their meter readings correct it, a ketone strip " +
         "moves the liver, the glucose strip taken with it says how far to trust it, and past ketone readings fit how fast their own liver empties; when the liver " +
         "drops under 30% with no more carbs), training load (acute and chronic load (each workout counted by Garmin's training load, energy as a fallback) their ratio, the last 4 weeks' load focus (low aerobic / high aerobic / anaerobic, with Garmin's targets when synced) and Garmin's own training status, readiness and HRV status when synced) and sleep debt (hours). " +
+        "charts_on_their_screen is what the Calories, Digesting, Protein and Cardio charts show them: a protein or cardio goal drawn as a level that drains and is filled by what they log, calories as a running balance against the target, food as it clears the stomach. Use it to follow what they mean when they mention a chart, not as a finding about them. " +
         "Estimates from average kinetics: say so when it matters.",
       parameters: {
         type: "object",
@@ -1296,7 +1298,9 @@ export async function executeAssistantTool(
     const raw = typeof args["at"] === "string" ? args["at"] : "";
     const atMs = raw ? parseLocalMoment(raw) : Date.now();
     if (atMs == null) throw new Error('at must be "YYYY-MM-DD HH:MM" or "HH:MM"');
-    const b = await loadBodySnapshot(new Date(atMs));
+    const { snap: b, intake, profile } = await loadBodySnapshot(new Date(atMs));
+    const ahead = eveningAhead(intake, profile, b.at);
+    const week = b.calories;
     const stamp = (ms: number | null) => (ms == null ? "not within 48 h" : localStamp(ms));
     return JSON.stringify({
       at: localStamp(b.at),
@@ -1304,6 +1308,7 @@ export async function executeAssistantTool(
         mg_in_body: round(b.caffeine.now, 0),
         [`under_${CAFFEINE_SLEEP_MG}mg_at`]: stamp(b.caffeine.belowSleepAt),
         half_life_h: b.profile.caffeineHalfLifeH,
+        last_usual_cup_by: ahead ? (ahead.cup.at == null ? "too late already" : localStamp(ahead.cup.at)) : undefined,
         doses_last_8h: b.caffeine.doses.map((d) => `${localStamp(d.at).slice(11)} ${round(d.amount, 0)} mg`),
       }),
       alcohol: compact({
@@ -1311,35 +1316,6 @@ export async function executeAssistantTool(
         drinks_in_body: round(b.alcohol.now / GRAMS_PER_DRINK, 1),
         promille_rough: round(b.alcohol.promille, 2),
         cleared_at: b.alcohol.now > 0.1 ? stamp(b.alcohol.goneAt) : undefined,
-      }),
-      digesting: compact({
-        kcal: round(b.digestion.now, 0),
-        clear_at: b.digestion.clearAt > b.at ? localStamp(b.digestion.clearAt) : "already clear",
-      }),
-      calorie_balance: b.calories
-        ? compact({
-            daily_target: b.calories.target,
-            days_counted: b.calories.days.map((d) => `${d.day}: ${round(d.result, 0)}`),
-            before_today: round(b.calories.before, 0),
-            eaten_today: round(b.calories.days[b.calories.days.length - 1]?.eaten ?? 0, 0),
-            now: round(b.calories.now, 0),
-            tonight_if_nothing_more_is_eaten: round(b.calories.tonight, 0),
-            usually_eaten_after_this_time: b.calories.usualRest == null ? undefined : round(b.calories.usualRest, 0),
-          })
-        : "no calorie target set",
-      protein_store: compact({
-        g_now: round(b.protein.now, 0),
-        baseline_g_which_drains_per_day: round(b.protein.goal, 0),
-        g_more_today_to_end_on_baseline: round(b.protein.needToday, 0),
-        g_of_that_from_earlier_days: round(b.protein.fromBefore, 0),
-        above_baseline_until: b.protein.aboveUntil == null ? undefined : localStamp(b.protein.aboveUntil),
-      }),
-      cardio_store: compact({
-        min_now: round(b.cardio.now, 0),
-        baseline_min_which_drains_per_7_days: round(b.cardio.goal, 0),
-        min_more_today_to_end_on_baseline: round(b.cardio.needToday, 0),
-        min_of_that_from_earlier_days: round(b.cardio.fromBefore, 0),
-        above_baseline_until: b.cardio.aboveUntil == null ? undefined : localStamp(b.cardio.aboveUntil),
       }),
       creatine: compact({
         store_full_pct: round(b.creatine.fraction * 100, 0),
@@ -1454,6 +1430,26 @@ export async function executeAssistantTool(
         avg_h_last_7_nights: b.sleep.avg7H == null ? undefined : round(b.sleep.avg7H, 1),
         need_h: b.sleep.needH,
       }),
+      // Spec: BODY-28
+      charts_on_their_screen: {
+        what_these_are: "Pictures they like to look at. Know them; don't coach from them.",
+        calories: week
+          ? compact({
+              shown_now_kcal: round(week.now, 0),
+              reads: "negative = under, positive = over, their daily target across the days shown",
+              daily_target: week.target,
+              days: week.days.map((d) => `${d.day}: ${round(d.result, 0)}`),
+              shown_as_usually_by_midnight: week.usualRest == null ? undefined : round(week.tonight + week.usualRest, 0),
+            })
+          : "no calorie target set, so no chart",
+        digesting: compact({
+          kcal: round(b.digestion.now, 0),
+          clear_at: b.digestion.clearAt > b.at ? localStamp(b.digestion.clearAt) : "already clear",
+          last_usual_meal_by: ahead ? (ahead.meal.at == null ? "too late already" : localStamp(ahead.meal.at)) : undefined,
+        }),
+        protein: { g: round(b.protein.now, 0), baseline_g: round(b.protein.goal, 0) },
+        cardio: { min: round(b.cardio.now, 0), baseline_min: round(b.cardio.goal, 0) },
+      },
       weight_kg_used: b.profile.weightKnown ? round(b.profile.weightKg, 1) : `${b.profile.weightKg} (assumed; none synced)`,
     });
   }

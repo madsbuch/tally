@@ -248,43 +248,27 @@ describe("goals as stores", () => {
   // Spec: BODY-15
   // Spec: BODY-16
   // Spec: BODY-19
-  test("the amount shown ends the day on the baseline", async () => {
+  test("the levels follow what's logged, every day counting", async () => {
     sqlite.exec("DELETE FROM food_entries; DELETE FROM workouts;");
-    // Nothing logged ever: the whole goal is still to eat today.
-    const none = (await load()).snap;
-    expect(none.protein.now).toBeCloseTo(75);
-    expect(none.protein.needToday).toBeCloseTo(150);
-    expect(none.cardio.needToday).toBeCloseTo(300 / 7);
+    // Nothing logged ever: on the baseline when the day began, half of it gone by noon.
+    expect((await load()).snap.protein).toMatchObject({ goal: 150, now: 75 });
 
-    // Local midnight on the 18th: on target that day and the next.
+    // Local midnight on the 18th: on target that day. Nothing logged on the 19th
+    // is nothing eaten: empty at midnight, and still when the brioche goes in.
     await eat("All of it", "2026-11-17T23:00:00.000Z", { protein_g: 150 });
-    // Nothing logged on the 19th is nothing eaten: empty at midnight, and still
-    // empty at 10:00 when the brioche goes in.
     await eat("Brioche", "2026-11-20T09:00:00.000Z", { protein_g: 40 });
-    let p = (await load()).snap.protein;
-    expect(p.needToday).toBeCloseTo(150 + 14 * (150 / 24) - 40);
-    expect(p.fromBefore).toBeCloseTo(p.needToday - 110);
+    expect((await load()).snap.protein.now).toBeCloseTo(40 - 2 * (150 / 24));
     await eat("The 19th", "2026-11-18T23:00:00.000Z", { protein_g: 150 });
     await eat("Dinner to come", "2026-11-20T18:00:00.000Z", { protein_g: 50 });
-    p = (await load()).snap.protein;
-    expect(p.now).toBeCloseTo(150 - 75 + 40);
-    expect(p.needToday).toBeCloseTo(110);
-    expect(p.fromBefore).toBeCloseTo(0);
+    expect((await load()).snap.protein.now).toBeCloseTo(150 - 75 + 40);
 
-    // A day 30 g short adds those 30, marked incomplete or not.
+    // A day 30 g short leaves it 30 lower, marked incomplete or not.
     sqlite.exec("UPDATE food_entries SET nutrients = '{\"protein_g\":120}' WHERE title = 'The 19th'");
-    p = (await load()).snap.protein;
-    expect(p.needToday).toBeCloseTo(140);
-    expect(p.fromBefore).toBeCloseTo(30);
+    expect((await load()).snap.protein.now).toBeCloseTo(150 - 75 + 40 - 30);
     await db.setDayIncomplete("2026-11-19", true);
-    p = (await load()).snap.protein;
+    const marked = (await load()).snap.protein.now;
     await db.setDayIncomplete("2026-11-19", false);
-    expect(p.needToday).toBeCloseTo(140);
-
-    // Eating that much now does land on the baseline at midnight.
-    const midnight = Date.parse("2026-11-20T23:00:00.000Z");
-    const after = models.goalStoreAt([{ at: NOW, amount: p.needToday }], daily, [midnight]);
-    expect(must(after[0], "level") - 150 + p.now).toBeCloseTo(150);
+    expect(marked).toBeCloseTo(150 - 75 + 40 - 30);
 
     const run = (performed_at: string, avg_hr: number, duration_min: number) =>
       db.addWorkout({
@@ -296,13 +280,15 @@ describe("goals as stores", () => {
     const { cardio } = (await load()).snap;
     expect(cardio.goal).toBe(300);
     expect(cardio.now).toBeCloseTo(300 + 70 - (300 / 7) * 1.5);
-    // Two days spend 600/7 minutes; the run covered 70 of them.
-    expect(cardio.needToday).toBeCloseTo(600 / 7 - 70);
-    expect(cardio.fromBefore).toBe(0);
+  });
 
-    await run("2026-11-20T08:00:00.000Z", 140, 60);
-    const more = (await load()).snap.cardio;
-    expect(more.needToday).toBe(0);
-    expect(must(more.aboveUntil, "sinks to the baseline")).toBeGreaterThan(NOW);
+  // Spec: BODY-28
+  test("the coach is told what the charts show, and no amount to make up", async () => {
+    const { executeAssistantTool } = await import("../src/lib/assistant");
+    const raw = await executeAssistantTool("query_body_levels", { at: "2026-11-20 12:00" });
+    const { snap } = await load();
+    expect(raw).toContain(`"protein":{"g":${Math.round(snap.protein.now)},"baseline_g":150}`);
+    expect(raw).toContain(`"cardio":{"min":${Math.round(snap.cardio.now)},"baseline_min":300}`);
+    expect(raw).not.toMatch(/more_today|earlier_days/);
   });
 });

@@ -108,6 +108,15 @@
       "requirements": [
         "#BODY-27"
       ]
+    },
+    {
+      "id": "US-22",
+      "as": "someone who uses the charts to picture my day",
+      "want": "the coach to know what I see on them without taking them as the truth about me",
+      "soThat": "I can talk about a chart and still get advice based on my diary",
+      "requirements": [
+        "#BODY-28"
+      ]
     }
   ],
   "requirements": [
@@ -331,6 +340,10 @@
     {
       "id": "BODY-27",
       "text": "Tapping a line chart, or sliding along it, shows its value at that point with the time or day, for each line on it. It stays until something else is touched; scrolling past a chart doesn't open it. The coach's charts do the same."
+    },
+    {
+      "id": "BODY-28",
+      "text": "The coach can read what the calorie, digestion, protein and cardio charts show, as shown. It treats them as pictures: it can explain one when asked, but doesn't bring them up or base advice on them, going by the diary and the goals instead."
     }
   ],
   "related": [

@@ -69,13 +69,7 @@ import NightsCard from "../components/NightsCard";
 import DigestionCard from "../components/DigestionCard";
 import CalorieWeekCard from "../components/CalorieWeekCard";
 import AskCoach from "../components/AskCoach";
-import {
-  lastCup,
-  lastMeal,
-  nextBedtime,
-  usualCupMg,
-  usualMealKcal,
-} from "../lib/bodyBedtime";
+import { eveningAhead } from "../lib/bodyBedtime";
 import type { LastCup } from "../lib/bodyBedtime";
 import { nightPatterns } from "../lib/bodyNights";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
@@ -142,13 +136,10 @@ export default function BodyPage() {
     [intake, profile, now],
   );
 
-  const ahead = useMemo(() => {
-    if (!intake || !profile) return null;
-    const bedAt = nextBedtime(intake.nights, now);
-    const cupMg = usualCupMg(intake, now);
-    const meal = bedAt == null ? null : lastMeal(intake, now, usualMealKcal(intake, now), bedAt);
-    return { bedAt, cupMg, meal, cup: bedAt == null ? null : lastCup(intake, profile, now, cupMg, bedAt) };
-  }, [intake, profile, now]);
+  const ahead = useMemo(
+    () => (intake && profile ? eveningAhead(intake, profile, now) : null),
+    [intake, profile, now],
+  );
   const patterns = useMemo(
     () => (intake && profile ? nightPatterns(intake, profile, Date.now()) : null),
     [intake, profile],

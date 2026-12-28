@@ -124,3 +124,13 @@ export function lastMeal(intake: Intake, now: number, kcal: number, bedAt: numbe
   const roomNow = Math.max(0, ((bedAt - now) / HOUR_MS) * DIGESTION_KCAL_PER_H - left);
   return { kcal, bedAt, roomNow, at: roomNow < kcal ? null : bedAt - (kcal / DIGESTION_KCAL_PER_H) * HOUR_MS };
 }
+
+/** What the Body tab says about the evening ahead: the last cup and meal for the usual bedtime. */
+export function eveningAhead(intake: Intake, profile: BodyProfile, now: number): { cup: LastCup; meal: LastMeal } | null {
+  const bedAt = nextBedtime(intake.nights, now);
+  if (bedAt == null) return null;
+  return {
+    cup: lastCup(intake, profile, now, usualCupMg(intake, now), bedAt),
+    meal: lastMeal(intake, now, usualMealKcal(intake, now), bedAt),
+  };
+}

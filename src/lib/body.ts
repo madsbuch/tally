@@ -633,12 +633,6 @@ export interface GoalStore {
   goal: number;
   /** What's in it at the snapshot moment. */
   now: number;
-  /** How much more ends the day on the baseline; 0 = there without more. */
-  needToday: number;
-  /** The part of `needToday` that earlier days fell short by. */
-  fromBefore: number;
-  /** When it sinks to the baseline with nothing more logged; null = it's not above. */
-  aboveUntil: number | null;
 }
 
 export interface BodySnapshot {
@@ -945,21 +939,8 @@ function storeStart(doses: Dose[], atMs: number): number {
 
 // Spec: BODY-16
 function goalStoreOf(doses: Dose[], rate: GoalRate, atMs: number): GoalStore {
-  const day = todayStr(new Date(atMs));
   const [now = rate.goal] = goalStoreAt(doses, rate, [atMs], storeStart(doses, atMs));
-  const perMs = rate.goal / rate.periodMs;
-  const start = startOf(day);
-  const end = startOf(shiftDay(day, 1));
-  const needToday = Math.max(0, rate.goal - now + perMs * (end - atMs));
-  const today = doses.reduce((sum, d) => (d.at >= start ? sum + d.amount : sum), 0);
-  const forToday = Math.max(0, perMs * (end - start) - today);
-  return {
-    goal: rate.goal,
-    now,
-    needToday,
-    fromBefore: Math.max(0, needToday - forToday),
-    aboveUntil: now > rate.goal ? atMs + (now - rate.goal) / perMs : null,
-  };
+  return { goal: rate.goal, now };
 }
 
 // Spec: BODY-23
@@ -1329,12 +1310,14 @@ function vitaminDOf(intake: Intake, profile: BodyProfile, day: string): BodySnap
   };
 }
 
-/** The snapshot for `at` (default: now), loaded from the diary. */
-export async function loadBodySnapshot(at = new Date()): Promise<BodySnapshot> {
+/** The snapshot for `at` (default: now), and what it was made from, loaded from the diary. */
+export async function loadBodySnapshot(
+  at = new Date(),
+): Promise<{ snap: BodySnapshot; intake: Intake; profile: BodyProfile }> {
   const day = todayStr(at);
   const profile = await loadProfile();
   const intake = await loadIntake(intakeStartDay(profile, day), shiftDay(day, 1));
-  return snapshotOf(intake, profile, at.getTime());
+  return { snap: snapshotOf(intake, profile, at.getTime()), intake, profile };
 }
 
 /** Caffeine and alcohol in the body at each of `moments` (epoch ms). */
