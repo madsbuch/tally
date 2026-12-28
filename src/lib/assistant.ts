@@ -1322,8 +1322,9 @@ export async function executeAssistantTool(
             days_counted: b.calories.days.map((d) => `${d.day}: ${round(d.result, 0)}`),
             before_today: round(b.calories.before, 0),
             eaten_today: round(b.calories.days[b.calories.days.length - 1]?.eaten ?? 0, 0),
-            usually_eaten_after_this_time: b.calories.restFrom === "usual" ? round(b.calories.restOfDay, 0) : undefined,
-            expected_tonight: round(b.calories.tonight, 0),
+            now: round(b.calories.now, 0),
+            tonight_if_nothing_more_is_eaten: round(b.calories.tonight, 0),
+            usually_eaten_after_this_time: b.calories.usualRest == null ? undefined : round(b.calories.usualRest, 0),
           })
         : "no calorie target set",
       protein_store: compact({

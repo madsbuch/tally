@@ -34,9 +34,9 @@ export interface CalorieDay {
   day: string;
   eaten: number;
   burned: number;
-  /** Eaten − burned − target; for today, by tonight. */
+  /** Eaten − burned − target; for today, so far. */
   result: number;
-  /** The balance when it ended; for today, by tonight. */
+  /** The balance when it ended; for today, now. */
   balance: number;
 }
 
@@ -48,16 +48,15 @@ export interface CalorieWeek {
   before: number;
   /** Today from midnight to now: falling by the hour, a corner at each entry. */
   todayCurve: { t: number; kcal: number }[];
-  /** The balance now. */
+  /** The balance now, and how much of today is gone, 0..1. */
   now: number;
+  nowShare: number;
   /** What the target comes to per hour. */
   burnPerHour: number;
-  /** What's still to be eaten today, if it goes as usual. */
-  restOfDay: number;
-  /** Whether that is this person's own habit, or the target for want of one. */
-  restFrom: "usual" | "target";
-  /** The balance at midnight if it does. */
+  /** The balance at midnight if nothing more is eaten. */
   tonight: number;
+  /** What this person usually eats after this time of day; null = too few days to say. */
+  usualRest: number | null;
 }
 
 /** Local midnight at the start of a day. */
@@ -97,9 +96,8 @@ export function calorieWeek(input: CalorieInput, today: string, now: number): Ca
     if (input.tracked(day)) past.unshift(day);
   }
   const on = (day: string) => (e: CalorieEvent) => e.day === day && e.at <= now;
-  const eaten = sum(input.eaten.filter(on(today)));
-  const usual = usualRest(input, today, shareOf(today, now));
-  const restOfDay = usual ?? Math.max(0, target - eaten);
+  const nowShare = shareOf(today, now);
+  const usual = usualRest(input, today, nowShare);
   const days: CalorieDay[] = [];
   let balance = 0;
   let before = 0;
@@ -107,7 +105,7 @@ export function calorieWeek(input: CalorieInput, today: string, now: number): Ca
     before = balance;
     const ate = sum(input.eaten.filter(on(day)));
     const burned = sum(input.burned.filter(on(day)));
-    const result = ate + (day === today ? restOfDay : 0) - burned - target;
+    const result = ate - burned - target * (day === today ? nowShare : 1);
     balance += result;
     days.push({ day, eaten: ate, burned, result, balance });
   }
@@ -126,5 +124,15 @@ export function calorieWeek(input: CalorieInput, today: string, now: number): Ca
     todayCurve.push({ t, kcal: at(t) });
   }
   todayCurve.push({ t: now, kcal: at(now) });
-  return { target, days, before, todayCurve, now: at(now), burnPerHour: target / 24, restOfDay, restFrom: usual == null ? "target" : "usual", tonight: balance };
+  return {
+    target,
+    days,
+    before,
+    todayCurve,
+    now: balance,
+    nowShare,
+    burnPerHour: target / 24,
+    tonight: balance - target * (1 - nowShare),
+    usualRest: usual,
+  };
 }

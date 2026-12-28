@@ -24,7 +24,7 @@ function weekday(day: string): string {
 }
 
 const HOUR = 3_600_000;
-/** Today, midnight to midnight: burning down by the hour, a step for each entry, dashed to tonight. */
+/** Today, midnight to midnight: burning down by the hour, a step for each entry, dashed to tonight if nothing more is eaten. */
 function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
   const midnight = startOf(week.days[week.days.length - 1]?.day ?? "");
   const x = (t: number) => Math.min(1, Math.max(0, (t - midnight) / (24 * HOUR))) * W;
@@ -75,10 +75,12 @@ function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
 
 const ZOOMS = [1, CALORIE_WINDOW_DAYS] as const;
 
-/** A point a day: green under the line, amber over it, dashed to where tonight is heading. */
+/** A point a day: green under the line, amber over it, dashed to tonight if nothing more is eaten. */
 function WeekCurve({ week }: { week: CalorieWeek }) {
   const n = week.days.length;
-  const values = [0, ...week.days.map((d) => d.balance)];
+  const nowX = n - 1 + week.nowShare;
+  const points = [{ x: 0, v: 0 }, ...week.days.map((d, i) => ({ x: i === n - 1 ? nowX : i + 1, v: d.balance })), { x: n, v: week.tonight }];
+  const values = points.map((p) => p.v);
   const pad = Math.max(200, (Math.max(...values) - Math.min(...values)) * 0.08);
   const top = Math.max(...values) + pad;
   const bottom = Math.min(...values) - pad;
@@ -86,11 +88,11 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
   const y = (v: number) => ((top - v) / (top - bottom)) * H;
   const zero = y(0);
   const path = (from: number, to: number) =>
-    values
+    points
       .slice(from, to + 1)
-      .map((v, i) => `${i === 0 ? "M" : "L"}${x(from + i).toFixed(1)},${y(v).toFixed(1)}`)
+      .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.x).toFixed(1)},${y(p.v).toFixed(1)}`)
       .join("");
-  const area = (from: number, to: number) => `${path(from, to)}L${x(to)},${zero}L${x(from)},${zero}Z`;
+  const area = (from: number, to: number) => `${path(from, to)}L${x(points[to]?.x ?? n)},${zero}L${x(points[from]?.x ?? 0)},${zero}Z`;
   return (
     <div className="level-chart" style={{ "--level": "var(--text)" }}>
       <div className="level-plot week-plot">
@@ -106,15 +108,15 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
           ))}
           {(["over", "under"] as const).map((s) => (
             <g key={s} clipPath={`url(#calories-${s})`} className={`week-${s}`}>
-              <path d={area(0, n - 1)} />
-              <path d={area(n - 1, n)} className="week-ahead" />
+              <path d={area(0, n)} />
+              <path d={area(n, n + 1)} className="week-ahead" />
             </g>
           ))}
           <line x1={0} x2={W} y1={zero} y2={zero} className="level-threshold" vectorEffect="non-scaling-stroke" />
-          <path d={path(0, n - 1)} className="level-line" vectorEffect="non-scaling-stroke" />
-          <path d={path(n - 1, n)} className="level-line-future" vectorEffect="non-scaling-stroke" />
+          <path d={path(0, n)} className="level-line" vectorEffect="non-scaling-stroke" />
+          <path d={path(n, n + 1)} className="level-line-future" vectorEffect="non-scaling-stroke" />
         </svg>
-        <span className="level-dot" style={{ left: "100%", top: `${(y(week.tonight) / H) * 100}%` }} />
+        <span className="level-dot" style={{ left: `${(nowX / n) * 100}%`, top: `${(y(week.now) / H) * 100}%` }} />
       </div>
       <div className="week-days">
         {week.days.map((d, i) => (
@@ -128,12 +130,10 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
   );
 }
 
-/** How fast it falls, and where that and the rest of the day lead. */
-function dayCaption(week: CalorieWeek): string {
-  const burn = `Burning ${Math.round(week.burnPerHour)} kcal an hour.`;
-  return week.restFrom === "usual"
-    ? `${burn} Eating as you usually do from here, you end the day ${side(week.tonight)}.`
-    : `${burn} Eating to your ${week.target.toLocaleString()} today, you end it ${side(week.tonight)}.`;
+/** Where the day ends if the rest of it goes as usual. */
+function usualCaption(week: CalorieWeek): string {
+  if (week.usualRest == null || round10(week.usualRest) === 0) return "";
+  return ` With the ${fmt(week.usualRest)} you usually eat from here, you end the day ${side(week.tonight + week.usualRest)}.`;
 }
 
 // Spec: BODY-22
@@ -150,16 +150,16 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
     <div className="card level-card">
       <Head
         title="🍽️ Calories"
-        value={!week ? "" : zoom === 1 ? fmt(week.now) : round10(week.tonight) === 0 ? "0" : `~${fmt(week.tonight)}`}
-        unit={!week ? "" : zoom === 1 ? ` ${round10(week.now) > 0 ? "over" : "under"} now` : ` ${round10(week.tonight) > 0 ? "over" : "under"} tonight`}
+        value={week ? fmt(week.now) : ""}
+        unit={week ? ` ${round10(week.now) > 0 ? "over" : "under"} now` : ""}
         info={
           <>
             <p>
               <b>Today</b>: the last stretch of the week, close up. Your daily
               target is spread over 24 hours as the rate you burn, so the line
               falls by itself{week ? `, ${Math.round(week.burnPerHour)} kcal an hour` : ""}. Food moves it up and
-              exercise down. The dashed part is what you usually eat from this
-              time on.
+              exercise down. The dashed part is where it goes if you eat nothing
+              more.
             </p>
             <p>
               <b>Week</b>: your last {CALORIE_WINDOW_DAYS} tracked days as one balance. Food
@@ -172,8 +172,9 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
               number under each day is what that day did to the balance.
             </p>
             <p>
-              There the dashed part is today, and the big number is where it
-              leaves you tonight.
+              The big number is where you are now, the same in both views. It
+              looks its best in the morning, after a night of burning and no
+              food.
             </p>
             <p>
               Days with nothing logged, or marked as incomplete, are left out,
@@ -189,18 +190,14 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
           <SegPicker options={ZOOMS} value={zoom} onChange={setZoom} format={(z) => (z === 1 ? "Today" : "Week")} />
           {zoom === 1 ? (
             <>
-              <div className="muted small level-caption day-caption">{dayCaption(week)}</div>
+              <div className="muted small level-caption day-caption">{`Burning ${Math.round(week.burnPerHour)} kcal an hour.${usualCaption(week)}`}</div>
               <DayCurve week={week} now={snap.at} />
             </>
           ) : (
             <>
               <div className="muted small level-caption day-caption">
-                {week.days.length > 1 && `${side(week.before)} before today. `.replace(/^e/, "E")}
-                {`${fmt(today.eaten)} eaten so far`}
-                {today.burned >= 5 && `, ${fmt(today.burned)} exercised`}.{" "}
-                {week.restFrom === "usual"
-                  ? `You usually eat ${fmt(week.restOfDay)} more after this time.`
-                  : `Tonight assumes you eat to your ${target}.`}
+                {week.days.length > 1 && `${side(week.before)} before today.`.replace(/^e/, "E")}
+                {usualCaption(week)}
               </div>
               <WeekCurve week={week} />
             </>

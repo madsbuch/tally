@@ -297,7 +297,7 @@
     },
     {
       "id": "BODY-24",
-      "text": "It says where the balance would be tonight if the rest of the day goes as usual: the median eaten after this time of day on the tracked days of the last `body.usual-window`, or up to the target with fewer than `body.usual-min-days` of them."
+      "text": "From now on its curve shows what happens if nothing more is eaten, falling by the target's rate until tonight. In words it adds what is usually eaten after this time of day, the median on the tracked days of the last `body.usual-window`, and where that would end the day; with fewer than `body.usual-min-days` of them it says nothing about it."
     },
     {
       "id": "BODY-25",
