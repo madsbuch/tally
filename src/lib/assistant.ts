@@ -1436,7 +1436,7 @@ export async function executeAssistantTool(
         calories: week
           ? compact({
               shown_now_kcal: round(week.now, 0),
-              reads: "negative = shown as ahead (good), positive = shown as over, their daily target across the days shown",
+              reads: "negative = shown as banked (good), positive = shown as over, their daily target across the days shown",
               daily_target: week.target,
               days: week.days.map((d) => `${d.day}: ${round(d.result, 0)}`),
             })

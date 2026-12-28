@@ -18,8 +18,8 @@ const H = 110;
 const round10 = (v: number) => Math.round(v / 10) * 10;
 const fmt = (v: number) => Math.abs(round10(v)).toLocaleString(undefined, { maximumFractionDigits: 0 });
 const signed = (v: number) => (round10(v) === 0 ? "0" : `${v < 0 ? "−" : "+"}${fmt(v)}`);
-const side = (v: number) => (round10(v) === 0 ? "even" : `${fmt(v)} ${v < 0 ? "ahead" : "over"}`);
-/** Ahead is green, over amber; even stays the text's own. */
+const side = (v: number) => (round10(v) === 0 ? "even" : `${fmt(v)} ${v < 0 ? "banked" : "over"}`);
+/** Banked is green, over amber; even stays the text's own. */
 const tone = (v: number) => (round10(v) === 0 ? "var(--text)" : v < 0 ? "var(--accent)" : "var(--warn)");
 
 function weekday(day: string): string {
@@ -168,14 +168,14 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
       <Head
         title="🍽️ Calories"
         value={week ? <span style={{ color: tone(week.now) }}>{fmt(week.now)}</span> : ""}
-        unit={!week ? "" : round10(week.now) === 0 ? " kcal" : ` ${week.now > 0 ? "over" : "ahead"} now`}
+        unit={!week ? "" : round10(week.now) === 0 ? " kcal" : ` ${week.now > 0 ? "over" : "banked"}`}
         info={
           <>
             <p>
               Food moves the balance up and exercise moves it down. Your daily
               target{week ? `, ${target} kcal,` : ""} comes off evenly over 24 hours
               {week ? `, ${Math.round(week.burnPerHour)} an hour` : ""}. On the dotted line you&apos;re averaging your
-              target; under it, you&apos;re ahead. So a light Monday or a long run makes room
+              target; what&apos;s under it, you&apos;ve banked. So a light Monday or a long run makes room
               for the weekend.
             </p>
             <p>
