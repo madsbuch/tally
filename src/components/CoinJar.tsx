@@ -109,23 +109,3 @@ export default function CoinJar({ from, to, wait = 0 }: { from: number; to: numb
     </button>
   );
 }
-
-/** A coin for each kilo of the goal: won, being saved for, or to come. */
-export function KiloCoins({ from, to, kg }: { from: number; to: number; kg: number }) {
-  const won = kilosIn(to);
-  const before = kilosIn(from);
-  const share = (Math.max(0, to) % KCAL_PER_KG) / KCAL_PER_KG;
-  return (
-    <div className="kilos" role="img" aria-label={`${won} of ${kg} kilos saved`}>
-      {Array.from({ length: Math.ceil(kg) }, (_, i) => (
-        <i
-          key={i}
-          className={`kilo${i < won ? " kilo-won" : ""}${i < won && i >= before ? " kilo-new" : ""}`}
-          style={{ "--share": `${i === won ? share * 360 : 0}deg` }}
-        >
-          <span>{i + 1}</span>
-        </i>
-      ))}
-    </div>
-  );
-}

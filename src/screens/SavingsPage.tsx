@@ -8,7 +8,7 @@ import { MultiSpark, dayLabel } from "../components/BodyCharts";
 import { workoutGlyph } from "../components/EntryBits";
 import { Head } from "./BodyStores";
 import { todayStr } from "../lib/db";
-import CoinJar, { COIN_KCAL, KiloCoins } from "../components/CoinJar";
+import CoinJar, { COIN_KCAL } from "../components/CoinJar";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 import {
   KCAL_PER_KG,
@@ -272,7 +272,6 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
       </div>
       <Exercise s={s} jar={jar} onFly={() => setFlown(true)} />
       <Bank s={s} jar={jar} onFly={() => setFlown(true)} />
-      <KiloCoins from={from} to={s.saved} kg={s.plan.kg} />
       <div className="savings-pair">
         <div>
           <b style={{ color: "var(--accent)" }}>{kg(saved)}</b>

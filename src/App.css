@@ -3595,56 +3595,11 @@ textarea.manual-editor {
   100% { transform: scale(1.03, 0.96) rotate(-2deg); }
 }
 
-.kilos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 16px 0 4px;
-}
-
-.kilo {
-  display: grid;
-  place-items: center;
-  width: 29px;
-  height: 29px;
-  border-radius: 50%;
-  font-style: normal;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-  background: conic-gradient(#f0c04a var(--share), color-mix(in srgb, var(--text) 12%, transparent) 0);
-}
-
-.kilo span {
-  display: grid;
-  place-items: center;
-  width: 23px;
-  height: 23px;
-  border-radius: 50%;
-  background: var(--card);
-}
-
-.kilo-won,
-.kilo-won span {
-  color: #5c3c05;
-  background: radial-gradient(circle at 35% 30%, #ffe9a3, #f0c04a 55%, #c98a1e);
-}
-
-.kilo-new {
-  animation: kilo-won 1s 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-
-@keyframes kilo-won {
-  from { transform: scale(0) rotate(-270deg); }
-  to { transform: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .coin,
   .jar-shaken,
   .jar-shaken .coin,
   .flame-on .flame,
-  .kilo-new,
   .savings-chart .store-spark {
     animation: none;
   }
