@@ -47,6 +47,8 @@ export interface SavingsDay {
   /** Everything burned that day, by the watch; null = no total for it. */
   burned: number | null;
   closed: boolean;
+  /** What closing it is worth, kcal; negative = more eaten than burned. */
+  bank: number;
   /** What the day did to the savings, kcal; negative = taken out. */
   saved: number;
 }
@@ -56,19 +58,24 @@ export interface DayFigures {
   eaten: number;
   burned: number | null;
   closed: boolean;
+  /** Still going: its burn grows until midnight. */
+  isToday: boolean;
 }
 
 // Spec: SAV-2
 // Spec: SAV-3
 // Spec: SAV-4
 export function settle(d: DayFigures): SavingsDay {
-  const saving = d.burned == null ? 0 : d.burned - d.eaten;
+  const bank = d.burned == null ? 0 : Math.min(MAX_DAY_SAVING, d.burned - d.eaten);
+  // Today can still burn off what it's over, so it never takes any out.
+  const saved = d.isToday ? (d.closed ? Math.max(0, bank) : 0) : d.closed ? bank : Math.min(0, bank);
   return {
     day: d.day,
     eaten: d.eaten,
     burned: d.burned,
     closed: d.closed,
-    saved: d.closed ? Math.min(MAX_DAY_SAVING, saving) : Math.min(0, saving),
+    bank,
+    saved,
   };
 }
 
@@ -128,6 +135,7 @@ export interface Savings {
   saved: number;
   /** Finished days since the start, oldest first. */
   days: SavingsDay[];
+  today: SavingsDay;
   /** Kilos so far, a point a day from the start: by the savings, and by the scale. */
   savedKg: number[];
   scaleKg: (number | null)[];
@@ -183,16 +191,18 @@ export async function setSavingsGoal(kg: number, startDay: string): Promise<void
 export async function setDayClosed(day: string, closed: boolean): Promise<void> {
   const plan = await getSavingsPlan();
   if (!plan) return;
-  const rest = plan.closed.filter((d) => d !== day);
-  await savePlan({ ...plan, closed: closed ? [...rest, day].sort() : rest });
   if (closed && (await isDayIncomplete(day))) await setDayIncomplete(day, false);
+  const rest = plan.closed.filter((d) => d.day !== day);
+  await savePlan({ ...plan, closed: closed ? [...rest, { day, at: new Date().toISOString() }] : rest });
 }
 
-/** Whether a day is closed; null when it's not one the savings count. */
-export async function isDayClosed(day: string): Promise<boolean | null> {
-  const plan = await getSavingsPlan();
-  if (!plan || day < plan.startDay) return null;
-  return plan.closed.includes(day) && !(await isDayIncomplete(day));
+/** A closed day, for its line in the Diary: when it was closed and what it put in; null when it's open. */
+export async function dayClosing(day: string): Promise<{ at: string; saved: number } | null> {
+  const mark = (await getSavingsPlan())?.closed.find((d) => d.day === day);
+  if (!mark) return null;
+  const savings = await loadSavings(Date.now());
+  const d = savings && [...savings.days, savings.today].find((x) => x.day === day);
+  return d?.closed ? { at: mark.at, saved: d.saved } : null;
 }
 
 /**
@@ -201,7 +211,7 @@ export async function isDayClosed(day: string): Promise<boolean | null> {
  */
 export async function takeSeen(saved: number): Promise<number> {
   const seen = Number((await getSetting(SETTING_KEYS.savingsSeen)) ?? 0);
-  await setSetting(SETTING_KEYS.savingsSeen, String(Math.round(saved)));
+  await setSetting(SETTING_KEYS.savingsSeen, String(saved));
   return Number.isFinite(seen) ? seen : 0;
 }
 
@@ -220,22 +230,27 @@ export async function loadSavings(now: number): Promise<Savings | null> {
   for (const e of intake.calories) eaten.set(e.day, (eaten.get(e.day) ?? 0) + e.kcal);
   const burned = new Map(metrics.map((m) => [m.day, m.calories_total]));
   const weights = new Map(metrics.flatMap((m) => (m.weight_kg != null ? [[m.day, m.weight_kg] as const] : [])));
-  const marked = new Set(plan.closed);
+  const marked = new Set(plan.closed.map((d) => d.day));
   const isClosed = (d: string) => marked.has(d) && !incomplete.has(d);
+
+  const settled = (d: string) =>
+    settle({ day: d, eaten: eaten.get(d) ?? 0, burned: burned.get(d) ?? null, closed: isClosed(d), isToday: d === today });
 
   const days: SavingsDay[] = [];
   for (let d = plan.startDay; d < today; d = shiftDay(d, 1)) {
-    days.push(
-      settle({ day: d, eaten: eaten.get(d) ?? 0, burned: burned.get(d) ?? null, closed: isClosed(d) }),
-    );
+    days.push(settled(d));
   }
+  const todays = settled(today);
   let sum = 0;
   const savedKg = [0, ...days.map((d) => (sum += d.saved) / KCAL_PER_KG)];
+  sum += todays.saved;
+  savedKg[savedKg.length - 1] = sum / KCAL_PER_KG;
   return {
     plan,
     goalKcal: plan.kg * KCAL_PER_KG,
     saved: sum,
     days,
+    today: todays,
     savedKg,
     scaleKg: scaleLost(weights, plan.startDay, [...days.map((d) => d.day), today]),
     streak: closedInARow(days, isClosed(today)),

@@ -829,8 +829,8 @@ const LocalDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const SavingsPlanSchema = z.object({
   kg: z.number().positive(),
   startDay: LocalDay,
-  /** Days said to be fully logged. */
-  closed: z.array(LocalDay),
+  /** Days said to be fully logged, and when that was said. */
+  closed: z.array(z.object({ day: LocalDay, at: z.string() })),
 });
 export type SavingsPlan = z.infer<typeof SavingsPlanSchema>;
 

@@ -23,7 +23,8 @@
       "requirements": [
         "#SAV-3",
         "#SAV-4",
-        "#SAV-10"
+        "#SAV-10",
+        "#SAV-11"
       ]
     },
     {
@@ -47,7 +48,7 @@
     },
     {
       "id": "SAV-3",
-      "text": "A day pays into the savings only once the user has closed it in the Diary, with a switch saying everything was logged. The switch is there once a savings goal is set, from its start day on, and can be turned off again. It and the Incomplete tracking mark turn each other off. Today can be closed, and pays in when it is over."
+      "text": "A day pays into the savings only once the user has closed it out on the Savings page, saying everything was logged. The Diary then shows a \"Closed out\" line on that day with what it paid in; deleting the line opens the day again and takes that back out. Closing takes off the Incomplete tracking mark, and setting that mark opens the day. Today can be closed out: it pays in what it has so far, and what is burned until midnight follows."
     },
     {
       "id": "SAV-4",
@@ -83,6 +84,10 @@
     {
       "id": "SAV-10",
       "text": "The page shows how many days were closed in a row, up to yesterday, or today once it is closed. An open day starts the count over and takes nothing from the savings."
+    },
+    {
+      "id": "SAV-11",
+      "text": "Next to the jar stands the bank: what a day would pay in, with what was eaten and burned. It opens on today, or before noon on yesterday when that is still open, and other days since the start can be stepped to one at a time. Closing out sends what is in the bank into the jar."
     }
   ],
   "values": [

@@ -33,7 +33,9 @@ const kilosIn = (kcal: number) => Math.floor(Math.max(0, kcal) / KCAL_PER_KG);
 const coinsIn = (kcal: number) => Math.floor((Math.max(0, kcal) % KCAL_PER_KG) / COIN_KCAL);
 
 // Spec: SAV-9
-export default function CoinJar({ from, to }: { from: number; to: number }) {
+export default function CoinJar({ from, to, wait = 0 }: { from: number; to: number; wait?: number }) {
+  // Coins on their way from the bank arrive first; fixed, or a change would restart the fall.
+  const [delay] = useState(wait);
   const [shakes, setShakes] = useState(0);
   const filledAKilo = kilosIn(to) > kilosIn(from);
   const count = Math.min(JAR_COINS, coinsIn(to));
@@ -69,7 +71,7 @@ export default function CoinJar({ from, to }: { from: number; to: number }) {
               <g
                 key={i}
                 className={falls ? "coin coin-falls" : "coin"}
-                style={{ animationDelay: `${falls ? (i - old) * gap : noise(i) * 90}ms`, "--hop": `${-6 - noise(i + 90) * 26}px` }}
+                style={{ animationDelay: `${falls ? delay + (i - old) * gap : noise(i) * 90}ms`, "--hop": `${-6 - noise(i + 90) * 26}px` }}
               >
                 <circle cx={x} cy={y} r={R} fill="url(#coin)" stroke="#a86f12" strokeWidth={0.8} />
                 <circle cx={x} cy={y} r={R - 3.4} fill="none" stroke="#b97f1c" strokeWidth={0.9} opacity={0.65} />
@@ -83,7 +85,7 @@ export default function CoinJar({ from, to }: { from: number; to: number }) {
         />
         <path className="jar-shine" d={`M20,48V${H - 60}`} />
       </svg>
-      {gain > 0 && from > 0 && shakes === 0 && <b className="jar-gain">+{gain.toLocaleString()}</b>}
+      {gain > 0 && from > 0 && shakes === 0 && <b className="jar-gain" style={{ animationDelay: `${delay}ms` }}>+{gain.toLocaleString()}</b>}
       {filledAKilo && (
         <span className="confetti">
           {Array.from({ length: CONFETTI }, (_, i) => {

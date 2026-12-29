@@ -5,7 +5,7 @@ const db = await import("../src/lib/db");
 const sav = await import("../src/lib/savings");
 
 const day = (over: Partial<Parameters<typeof sav.settle>[0]>) =>
-  sav.settle({ day: "2026-11-10", eaten: 1800, burned: 2500, closed: true, ...over });
+  sav.settle({ day: "2026-11-10", eaten: 1800, burned: 2500, closed: true, isToday: false, ...over });
 
 describe("settling a day", () => {
   // Spec: SAV-2
@@ -20,6 +20,12 @@ describe("settling a day", () => {
     expect(day({ eaten: 900, closed: false })).toMatchObject({ saved: 0 });
     expect(day({ eaten: 3000, closed: false }).saved).toBe(-500);
     expect(day({ eaten: 3000 }).saved).toBe(-500);
+  });
+  // Spec: SAV-3
+  test("today pays in what it has so far once closed, and never takes any out", () => {
+    expect(day({ isToday: true })).toMatchObject({ bank: 700, saved: 700 });
+    expect(day({ isToday: true, closed: false })).toMatchObject({ bank: 700, saved: 0 });
+    expect(day({ isToday: true, eaten: 3000 })).toMatchObject({ bank: -500, saved: 0 });
   });
 });
 
@@ -69,8 +75,8 @@ describe("from the diary", () => {
     await sav.setDayClosed("2026-11-11", true);
     await sav.setDayClosed("2026-11-12", true);
     expect(await load()).toMatchObject({ saved: 1500, streak: 2 });
-    expect(await sav.isDayClosed("2026-11-12")).toBe(true);
-    expect(await sav.isDayClosed("2026-11-08")).toBeNull();
+    expect(await sav.dayClosing("2026-11-09")).toEqual({ at: NOW.toISOString(), saved: 700 });
+    expect(await sav.dayClosing("2026-11-10")).toBeNull();
 
     // Spec: SAV-9
     // What's new is new once.
@@ -79,6 +85,7 @@ describe("from the diary", () => {
 
     await db.setDayIncomplete("2026-11-09", true);
     expect(must(await load(), "savings").saved).toBe(800);
+    expect(await sav.dayClosing("2026-11-09")).toBeNull();
     await sav.setDayClosed("2026-11-09", true);
     expect(await db.isDayIncomplete("2026-11-09")).toBe(false);
     await sav.setDayClosed("2026-11-11", false);
