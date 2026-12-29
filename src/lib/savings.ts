@@ -8,7 +8,8 @@
  * closed ("I logged everything"), while one eaten over the metabolic rate is
  * taken out either way: forgetting to log never earns anything.
  *
- * The scale is the check on it all.
+ * The scale has the last word. Ahead of the savings, the difference can be
+ * claimed; too far behind them, the pig digs it up again.
  */
 import {
   getLatestWeightKg,
@@ -105,6 +106,26 @@ async function currentRate(today: string): Promise<number | null> {
   return metabolicRate(days, weight);
 }
 
+/** How far the savings may run ahead of the scale, kg: water alone moves it this much. */
+export const SCALE_SLACK_KG = 1;
+/** The least worth claiming from a weigh-in, kcal: a coin. */
+export const COIN_KCAL = 100;
+
+// Spec: SAV-15
+/**
+ * What the pig has dug up by each day, kcal: savings the scale doesn't bear
+ * out. It's worked out afresh, so losing the weight brings the coins back; on
+ * days without a weight it stays as it was, so not weighing in changes nothing.
+ */
+export function dugUp(saved: number[], scaleKg: (number | null)[]): number[] {
+  let dug = 0;
+  return saved.map((kcal, i) => {
+    const lost = scaleKg[i];
+    if (lost != null) dug = Math.max(0, kcal - (lost + SCALE_SLACK_KG) * KCAL_PER_KG);
+    return dug;
+  });
+}
+
 const mean = (v: number[]): number | null => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 
 // Spec: SAV-5
@@ -169,6 +190,10 @@ export interface Savings {
   today: SavingsDay;
   /** Workouts to claim, newest first. */
   claims: Claim[];
+  /** What the scale is ahead of the savings by, kcal, for a weigh-in to claim; 0 = nothing. */
+  weighIn: number;
+  /** What the pig has dug up because the scale went the other way, kcal. */
+  dug: number;
   /** Kilos so far, a point a day from the start: by the savings, and by the scale. */
   savedKg: number[];
   scaleKg: (number | null)[];
@@ -224,7 +249,14 @@ function editPlan(change: (old: SavingsPlan | null) => SavingsPlan | null): Prom
 
 // Spec: SAV-1
 export async function setSavingsGoal(kg: number, startDay: string): Promise<void> {
-  await editPlan((old) => ({ kg, startDay, closed: old?.closed ?? [], claimed: old?.claimed ?? [] }));
+  await editPlan((old) => ({
+    kg,
+    startDay,
+    closed: old?.closed ?? [],
+    claimed: old?.claimed ?? [],
+    // Weighed against the old start, so they say nothing about another.
+    weighIns: old?.startDay === startDay ? old.weighIns : [],
+  }));
 }
 
 // Spec: SAV-3
@@ -243,6 +275,11 @@ export async function setDayClosed(day: string, closed: boolean): Promise<void> 
 // Spec: SAV-12
 export async function claimWorkout(id: string): Promise<void> {
   await editPlan((plan) => plan && { ...plan, claimed: [...new Set([...plan.claimed, id])] });
+}
+
+// Spec: SAV-14
+export async function claimWeighIn(day: string, kcal: number): Promise<void> {
+  await editPlan((plan) => plan && { ...plan, weighIns: [...plan.weighIns, { day, kcal }] });
 }
 
 /** A closed day, for its line in the Diary: when it was closed and what it put in; null when it's open. */
@@ -307,19 +344,27 @@ export async function loadSavings(now: number): Promise<Savings | null> {
     days.push(settled(d));
   }
   const todays = settled(today);
+  const weighed = new Map<string, number>();
+  for (const w of plan.weighIns) weighed.set(w.day, (weighed.get(w.day) ?? 0) + w.kcal);
   let sum = 0;
-  const savedKg = [0, ...days.map((d) => (sum += d.saved) / KCAL_PER_KG)];
-  sum += todays.saved;
-  savedKg[savedKg.length - 1] = sum / KCAL_PER_KG;
+  const paid = [...days, todays].map((d) => (sum += d.saved + (weighed.get(d.day) ?? 0)));
+  const scaleKg = scaleLost(weights, plan.startDay, [...days.map((d) => d.day), today]);
+  const dug = dugUp(paid, scaleKg);
+  const left = paid.map((kcal, i) => kcal - (dug[i] ?? 0));
+  const saved = left[left.length - 1] ?? 0;
+  const lost = scaleKg[scaleKg.length - 1] ?? null;
+  const ahead = lost != null && lost > 0 ? lost * KCAL_PER_KG - saved : 0;
   return {
     plan,
     goalKcal: plan.kg * KCAL_PER_KG,
-    saved: sum,
+    saved,
     days,
     today: todays,
     claims: unclaimed.sort((a, b) => b.workout.performed_at.localeCompare(a.workout.performed_at)),
-    savedKg,
-    scaleKg: scaleLost(weights, plan.startDay, [...days.map((d) => d.day), today]),
+    weighIn: ahead >= COIN_KCAL ? ahead : 0,
+    dug: dug[dug.length - 1] ?? 0,
+    savedKg: left.map((kcal) => kcal / KCAL_PER_KG),
+    scaleKg,
     streak: closedInARow(days, isClosed(today)),
   };
 }

@@ -8,10 +8,13 @@ import { MultiSpark, dayLabel } from "../components/BodyCharts";
 import { workoutGlyph } from "../components/EntryBits";
 import { Head } from "./BodyStores";
 import { todayStr } from "../lib/db";
-import CoinJar, { COIN_KCAL } from "../components/CoinJar";
+import CoinJar from "../components/CoinJar";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 import {
+  COIN_KCAL,
   KCAL_PER_KG,
+  SCALE_SLACK_KG,
+  claimWeighIn,
   MAX_DAY_SAVING,
   loadSavings,
   claimWorkout,
@@ -100,27 +103,41 @@ function useFlight(jar: RefObject<HTMLDivElement | null>, onFly: () => void) {
 }
 
 // Spec: SAV-12
-/** The newest workout to claim; the next one takes its place. */
-function Exercise({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement | null>; onFly: () => void }) {
+// Spec: SAV-14
+/** What there is to claim, one at a time: workouts, newest first, then a weigh-in ahead of the jar. */
+function Claims({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement | null>; onFly: () => void }) {
   const { origin, fly, coins } = useFlight(jar, onFly);
   const [flights, setFlights] = useState(0);
-  const claim = s.claims[0];
+  const next = s.claims[0];
+  const more = s.claims.length - 1;
+  const claim = next
+    ? {
+        glyph: workoutGlyph(next.workout),
+        title: next.workout.title,
+        text: `${next.day === s.today.day ? "Today" : dayLabel(next.day)}${more > 0 ? ` · ${more} more` : ""}`,
+        kcal: next.workout.calories_burned,
+        take: () => claimWorkout(next.workout.id),
+      }
+    : s.weighIn > 0
+      ? {
+          glyph: "⚖️",
+          title: "Weigh-in",
+          text: "Ahead of the jar",
+          kcal: s.weighIn,
+          take: () => claimWeighIn(s.today.day, s.weighIn),
+        }
+      : null;
   // Stays while the last one's coins are in the air.
   if (!claim && flights === 0) return null;
-  const more = s.claims.length - 1;
   return (
     <div className="bank bank-main">
       <span ref={origin} className="bank-glyph">
-        {claim ? workoutGlyph(claim.workout) : "💪"}
+        {claim?.glyph ?? "💪"}
         <span key={flights}>{coins}</span>
       </span>
       <div>
-        <b>{claim ? claim.workout.title : "All claimed"}</b>
-        <span>
-          {claim
-            ? `${claim.day === s.today.day ? "Today" : dayLabel(claim.day)}${more > 0 ? ` · ${more} more` : ""}`
-            : "Every workout is in the jar"}
-        </span>
+        <b>{claim?.title ?? "All claimed"}</b>
+        <span>{claim?.text ?? "It's all in the jar"}</span>
       </div>
       {claim && (
         <button
@@ -129,10 +146,10 @@ function Exercise({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement
           onClick={() => {
             setFlights((n) => n + 1);
             fly();
-            void claimWorkout(claim.workout.id);
+            void claim.take();
           }}
         >
-          Claim {int(round10(claim.workout.calories_burned))}
+          Claim {int(round10(claim.kcal))}
         </button>
       )}
     </div>
@@ -201,18 +218,12 @@ function Bank({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement | n
 }
 
 // Spec: SAV-1
-// Spec: SAV-5
 function SavingsCard({ s, from }: { s: Savings; from: number }) {
   const jar = useRef<HTMLDivElement>(null);
   const [flown, setFlown] = useState(false);
   const counted = useCountUp(from, s.saved);
   const toNext = KCAL_PER_KG - (Math.max(0, s.saved) % KCAL_PER_KG);
   const done = s.saved >= s.goalKcal;
-  const saved = s.saved / KCAL_PER_KG;
-  const scale = s.scaleKg[s.scaleKg.length - 1] ?? null;
-  // The scale's line starts at its first week's average, and holds over days without a weight.
-  let last = 0;
-  const scaleLine = s.scaleKg.map((v) => (last = v ?? last));
   return (
     <div className="card level-card">
       <Head
@@ -237,17 +248,18 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
             </p>
             <p>
               A day left open pays in nothing, because food may be missing. If you
-              ate over your metabolic rate, that&apos;s taken out either way. To open
-              a day again, delete its &ldquo;Closed out&rdquo; line in the Diary.
+              ate over your metabolic rate, the pig digs that up either way. To
+              open a day again, delete its &ldquo;Closed out&rdquo; line in the Diary.
+            </p>
+            <p>
+              Your weight comes from Garmin or Health Connect, as a week&apos;s
+              average. When you&apos;ve lost more than the jar says, you can claim the
+              difference. When you gain, or the scale lags behind, the pig digs until the jar is within{" "}
+              {kg(SCALE_SLACK_KG)} of what you&apos;ve lost. Once the scale catches up, the
+              coins come back.
             </p>
             <p>
               Each coin is {COIN_KCAL} kcal and a full jar is a kilo.
-            </p>
-            <p>
-              The scale is the check: a week&apos;s average now against the week
-              you started. Everyday moving about isn&apos;t counted, so it may run
-              ahead of the jar. If it falls behind, some food isn&apos;t logged. Water
-              alone can move it a kilo.
             </p>
           </>
         }
@@ -270,29 +282,22 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
           </div>
         </div>
       </div>
-      <Exercise s={s} jar={jar} onFly={() => setFlown(true)} />
+      {/* Spec: SAV-15 */}
+      {s.dug >= COIN_KCAL && (
+        <div className="bank bank-main">
+          <span className="bank-glyph">🐖</span>
+          <div>
+            <b>{int(round10(s.dug))} dug up</b>
+            <span>Back when the scale catches up</span>
+          </div>
+        </div>
+      )}
+      <Claims s={s} jar={jar} onFly={() => setFlown(true)} />
       <Bank s={s} jar={jar} onFly={() => setFlown(true)} />
-      <div className="savings-pair">
-        <div>
-          <b style={{ color: "var(--accent)" }}>{kg(saved)}</b>
-          <span>saved</span>
-        </div>
-        <div>
-          <b>{scale == null ? "–" : kg(scale)}</b>
-          <span>lost on the scale</span>
-        </div>
-        <div>
-          <b>{kg(s.plan.kg)}</b>
-          <span>goal</span>
-        </div>
-      </div>
       {s.days.length > 1 && (
         <div className="savings-chart">
           <MultiSpark
-            lines={[
-              { values: s.savedKg, color: "var(--accent)", label: "Saved" },
-              ...(scale == null ? [] : [{ values: scaleLine, color: "var(--muted)", label: "Scale", dashed: true }]),
-            ]}
+            lines={[{ values: s.savedKg, color: "var(--accent)", label: "Saved" }]}
             since={dayLabel(s.plan.startDay)}
             read={kg}
           />

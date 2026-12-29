@@ -833,6 +833,8 @@ const SavingsPlanSchema = z.object({
   closed: z.array(z.object({ day: LocalDay, at: z.string(), rate: z.number().positive() })),
   /** Ids of the workouts claimed. */
   claimed: z.array(z.string()),
+  /** Weigh-ins claimed: what the scale was ahead of the savings by, kcal. */
+  weighIns: z.array(z.object({ day: LocalDay, kcal: z.number().positive() })),
 });
 export type SavingsPlan = z.infer<typeof SavingsPlanSchema>;
 

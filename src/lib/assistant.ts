@@ -1452,11 +1452,12 @@ export async function executeAssistantTool(
         // Spec: SAV-8
         savings: savings
           ? compact({
-              what: "Their weight goal as calories saved: each day they closed as fully logged pays their metabolic rate less what they ate, and each workout they claimed what it burned",
+              what: "Their weight goal as calories saved: each day they closed as fully logged pays their metabolic rate less what they ate, each workout they claimed what it burned, and a claimed weigh-in what the scale was ahead by; weight gained is taken out again",
               saved_kcal: round(savings.saved, 0),
               goal_kcal: savings.goalKcal,
               goal_kg: savings.plan.kg,
               since: savings.plan.startDay,
+              taken_out_for_weight_gained_kcal: round(savings.dug, 0),
               lost_on_scale_kg: round(savings.scaleKg[savings.scaleKg.length - 1] ?? null, 1),
               days_closed: `${savings.days.filter((d) => d.closed).length} of ${savings.days.length}`,
             })

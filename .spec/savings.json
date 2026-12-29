@@ -44,12 +44,24 @@
       "requirements": [
         "#SAV-12"
       ]
+    },
+    {
+      "id": "US-27",
+      "as": "someone who weighs in",
+      "want": "my weight to move the savings both ways",
+      "soThat": "the jar stays true to what I've really lost",
+      "requirements": [
+        "#SAV-5",
+        "#SAV-14",
+        "#SAV-15",
+        "#SAV-16"
+      ]
     }
   ],
   "requirements": [
     {
       "id": "SAV-1",
-      "text": "The savings goal is a number of kilos to lose since a chosen day, shown as calories at `savings.kcal-per-kg` a kilo. Changing the goal keeps the days closed and the workouts claimed."
+      "text": "The savings goal is a number of kilos to lose since a chosen day, shown as calories at `savings.kcal-per-kg` a kilo. Changing the goal keeps the days closed and the workouts claimed. The weigh-ins claimed are kept too, unless the start day changes."
     },
     {
       "id": "SAV-2",
@@ -65,7 +77,7 @@
     },
     {
       "id": "SAV-5",
-      "text": "Next to what the savings come to in kilos stands what the scale says was lost: the latest week's average weight against the week the savings started. It is shown from a week after the start."
+      "text": "What the scale says was lost is the latest week's average weight against the week the savings started, known from a week after the start. The Savings page doesn't show it as a figure or a line."
     },
     {
       "id": "SAV-6",
@@ -105,6 +117,18 @@
     {
       "id": "SAV-13",
       "text": "The metabolic rate is what Garmin says was burned in a day apart from being active, the middle value of the last `savings.rate-window`; without that it is estimated at `savings.rate-per-kg` for each kilo of the latest weight. A day keeps the rate it was closed out at."
+    },
+    {
+      "id": "SAV-14",
+      "text": "When the scale says more was lost than the savings come to, by a coin or more, a weigh-in can be claimed on the Savings page for the difference, once there's no workout left to claim. It makes no line in the Diary."
+    },
+    {
+      "id": "SAV-15",
+      "text": "When the savings come to more than what the scale says was lost and `savings.scale-slack` on top, the rest is taken out, and the page says how much and why. It comes back as the weight is lost again, and stays as it was while there's no new weight."
+    },
+    {
+      "id": "SAV-16",
+      "text": "Whenever coins have to go out of the jar since the device last showed the page, for whatever reason, a pig digs them up."
     }
   ],
   "values": [
@@ -148,6 +172,12 @@
       "type": "number",
       "value": 22,
       "unit": "kcal a day"
+    },
+    {
+      "id": "savings.scale-slack",
+      "type": "number",
+      "value": 1,
+      "unit": "kg"
     }
   ]
 }

@@ -3303,29 +3303,6 @@ textarea.manual-editor {
 
 /* Savings ------------------------------------------------------------------ */
 
-.savings-pair {
-  display: flex;
-  margin-top: 12px;
-}
-
-.savings-pair > div {
-  flex: 1;
-}
-
-.savings-pair b,
-.savings-pair span {
-  display: block;
-}
-
-.savings-pair b {
-  font-variant-numeric: tabular-nums;
-}
-
-.savings-pair span {
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .savings-chart .multi-spark {
   height: 90px;
 }
@@ -3431,6 +3408,53 @@ textarea.manual-editor {
   28% { transform: scale(1); }
   70% { opacity: 1; transform: translateY(-8px); }
   100% { opacity: 0; transform: translateY(-56px); }
+}
+
+.jar-loss {
+  color: var(--warn);
+}
+
+/* Hops in, stays while it digs, hops out again. */
+.pig {
+  animation: pig-in 0.6s both, pig-out 0.5s calc(var(--dig) - 0.5s) forwards;
+}
+
+.pig-digs {
+  transform-box: fill-box;
+  transform-origin: 50% 80%;
+  animation: pig-digs 0.26s ease-in-out;
+}
+
+.coin-out-x {
+  animation: bank-across 0.7s linear both;
+}
+
+.coin-out {
+  animation: coin-out 0.7s both;
+}
+
+@keyframes pig-in {
+  0% { opacity: 0; transform: translateY(-190px); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  20% { opacity: 1; }
+  65% { transform: none; animation-timing-function: ease-out; }
+  82% { transform: translateY(-12px); animation-timing-function: ease-in; }
+  100% { transform: none; }
+}
+
+@keyframes pig-out {
+  30% { opacity: 1; transform: translateY(6px); }
+  100% { opacity: 0; transform: translateY(-210px); }
+}
+
+@keyframes pig-digs {
+  30% { transform: rotate(-16deg) translateY(4px); }
+  70% { transform: rotate(7deg) translateY(-2px); }
+}
+
+@keyframes coin-out {
+  0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  60% { opacity: 1; transform: translateY(var(--up)); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: translateY(calc(var(--up) + 90px)); }
 }
 
 .confetti {
@@ -3605,6 +3629,8 @@ textarea.manual-editor {
   }
   .confetti,
   .jar-gain,
+  .pig,
+  .coin-out-x,
   .bank-x {
     display: none;
   }

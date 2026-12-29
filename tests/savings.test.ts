@@ -59,6 +59,13 @@ test("strength goes by Garmin's type, the icon or the title", () => {
   expect(sav.isStrength({ title: "Løb", icon: "run" }, "running")).toBe(false);
 });
 
+// Spec: SAV-15
+test("the pig digs up what the scale doesn't bear out, and gives it back", () => {
+  const kcal = 2 * sav.KCAL_PER_KG;
+  const dug = sav.dugUp([kcal, kcal, kcal, kcal, kcal], [null, 1, 0.5, null, 1.5]);
+  expect(dug).toEqual([0, 0, sav.KCAL_PER_KG / 2, sav.KCAL_PER_KG / 2, 0]);
+});
+
 describe("from the diary", () => {
   const NOW = new Date("2026-11-12T12:00:00");
   beforeAll(async () => {
@@ -72,6 +79,7 @@ describe("from the diary", () => {
     setSystemTime();
     sqlite.query("DELETE FROM settings WHERE key = 'savings_plan'").run();
     for (const t of ["food_entries", "garmin_days", "incomplete_days"]) sqlite.query(`DELETE FROM ${t} WHERE day BETWEEN '2026-11-09' AND '2026-11-12'`).run();
+    sqlite.query("DELETE FROM health_metrics WHERE day IN ('2026-11-01', '2026-11-12')").run();
   });
   const load = async () => sav.loadSavings(NOW.getTime());
 
@@ -112,6 +120,22 @@ describe("from the diary", () => {
     expect(must(await load(), "savings").saved).toBe(1000);
     await db.deleteWorkout(w);
 
+    // Spec: SAV-14
+    const weigh = sqlite.query("INSERT INTO health_metrics (day, weight_kg, updated_at) VALUES (?, ?, '')");
+    weigh.run("2026-11-01", 90);
+    weigh.run("2026-11-12", 89);
+    // Too soon after the start to tell.
+    expect(must(await load(), "savings").weighIn).toBe(0);
+    await sav.setSavingsGoal(10, "2026-11-05");
+    const ahead = must(await load(), "savings");
+    expect(ahead.weighIn).toBe(sav.KCAL_PER_KG - 700);
+    await sav.claimWeighIn("2026-11-12", ahead.weighIn);
+    expect(await load()).toMatchObject({ saved: sav.KCAL_PER_KG, weighIn: 0, dug: 0 });
+    // Spec: SAV-15
+    sqlite.query("UPDATE health_metrics SET weight_kg = 91 WHERE day = '2026-11-12'").run();
+    expect(await load()).toMatchObject({ saved: 0, weighIn: 0, dug: sav.KCAL_PER_KG });
+
+    // Weigh-ins were against the other start.
     await sav.setSavingsGoal(8, "2026-11-09");
     expect(await load()).toMatchObject({ goalKcal: 61600, saved: 700 });
   });
