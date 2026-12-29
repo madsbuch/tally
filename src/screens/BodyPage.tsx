@@ -73,7 +73,6 @@ import { lastCupTonight } from "../lib/bodyBedtime";
 import type { LastCup } from "../lib/bodyBedtime";
 import { nightPatterns } from "../lib/bodyNights";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
-import { useGo } from "../lib/navigation";
 
 const WORKING_PCT = Math.round(CREATINE_WORKING * 100);
 
@@ -108,7 +107,6 @@ function lastCupCaption(c: LastCup, now: number): string {
 }
 
 export default function BodyPage() {
-  const go = useGo();
   const [intake, setIntake] = useState<Intake | null>(null);
   const [profile, setProfile] = useState<BodyProfile | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -166,11 +164,6 @@ export default function BodyPage() {
         <h1 className="page-title">Body</h1>
         <span className="page-sub">What&apos;s in you right now</span>
       </header>
-
-      <button type="button" className="info-row savings-link" onClick={() => go("/body/savings")}>
-        <span>🐷 Savings</span>
-        <span className="muted">›</span>
-      </button>
 
       {!snap ? (
         <div className="empty" style={{ display: "flex", justifyContent: "center" }}>

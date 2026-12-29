@@ -1852,7 +1852,7 @@ textarea.chat-input {
 .balance-dot-bad { background: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
 
 .zone2-toggle { justify-content: space-between; }
-.day-incomplete-toggle { margin-top: 16px; }
+.day-incomplete-toggle, .day-closed-toggle { margin-top: 16px; }
 .day-incomplete-chip { margin-left: 8px; vertical-align: middle; font-size: 11px; }
 .zone2-toggle:disabled { cursor: default; opacity: 0.6; }
 .zone2-toggle-label { display: block; font-weight: 600; }
@@ -3303,11 +3303,6 @@ textarea.manual-editor {
 
 /* Savings ------------------------------------------------------------------ */
 
-.savings-link {
-  margin-bottom: 12px;
-  justify-content: space-between;
-}
-
 .savings-tank {
   margin-top: 12px;
 }
@@ -3371,29 +3366,4 @@ textarea.manual-editor {
   left: 25%;
   right: 25%;
   border-radius: 3px;
-}
-
-.close-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-}
-
-.card-title + .close-row {
-  border-top: none;
-}
-
-.close-row > div:first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.close-row b {
-  font-variant-numeric: tabular-nums;
-}
-
-.close-row .btn {
-  min-width: 96px;
 }

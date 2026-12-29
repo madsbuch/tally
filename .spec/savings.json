@@ -46,7 +46,7 @@
     },
     {
       "id": "SAV-3",
-      "text": "A day pays into the savings only once the user has closed it, saying everything was logged. It can be opened again. Closing takes off the Diary's Incomplete tracking mark, and setting that mark opens the day. Today can be closed, and pays in when it is over."
+      "text": "A day pays into the savings only once the user has closed it in the Diary, with a switch saying everything was logged. The switch is there once a savings goal is set, from its start day on, and can be turned off again. It and the Incomplete tracking mark turn each other off. Today can be closed, and pays in when it is over."
     },
     {
       "id": "SAV-4",

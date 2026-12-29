@@ -131,7 +131,6 @@ export interface Savings {
   saved: number;
   /** Finished days since the start, oldest first. */
   days: SavingsDay[];
-  today: { day: string; eaten: number; closed: boolean };
   /** Kilos so far, a point a day from the start: by the savings, and by the scale. */
   savedKg: number[];
   scaleKg: (number | null)[];
@@ -192,6 +191,13 @@ export async function setDayClosed(day: string, closed: boolean): Promise<void> 
   if (closed && (await isDayIncomplete(day))) await setDayIncomplete(day, false);
 }
 
+/** Whether a day is closed; null when it's not one the savings count. */
+export async function isDayClosed(day: string): Promise<boolean | null> {
+  const plan = await getSavingsPlan();
+  if (!plan || day < plan.startDay) return null;
+  return plan.closed.includes(day) && !(await isDayIncomplete(day));
+}
+
 /** Null until a goal is set. */
 export async function loadSavings(profile: BodyProfile, now: number): Promise<Savings | null> {
   const plan = await getSavingsPlan();
@@ -228,7 +234,6 @@ export async function loadSavings(profile: BodyProfile, now: number): Promise<Sa
     goalKcal: plan.kg * KCAL_PER_KG,
     saved: sum,
     days,
-    today: { day: today, eaten: eaten.get(today) ?? 0, closed: isClosed(today) },
     savedKg,
     scaleKg: scaleLost(weights, plan.startDay, [...days.map((d) => d.day), today]),
     account: profile.calorieTarget == null ? null : days.slice(-ACCOUNT_DAYS).reduce((a, d) => a + d.account, 0),

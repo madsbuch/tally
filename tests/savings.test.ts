@@ -69,7 +69,9 @@ describe("from the diary", () => {
     await sav.setDayClosed("2026-11-09", true);
     await sav.setDayClosed("2026-11-11", true);
     await sav.setDayClosed("2026-11-12", true);
-    expect(await load()).toMatchObject({ saved: 1500, account: -500, today: { closed: true } });
+    expect(await load()).toMatchObject({ saved: 1500, account: -500 });
+    expect(await sav.isDayClosed("2026-11-12")).toBe(true);
+    expect(await sav.isDayClosed("2026-11-08")).toBeNull();
 
     await db.setDayIncomplete("2026-11-09", true);
     expect(must(await load(), "savings").saved).toBe(800);

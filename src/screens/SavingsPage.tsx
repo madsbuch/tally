@@ -1,17 +1,15 @@
 /**
  * The weight to lose as a savings account: what's saved so far next to what
- * the scale says, the last week against the daily target, the days to close,
- * and the stores moving fills. The rules are in lib/savings.ts.
+ * the scale says, the last week against the daily target, and the stores
+ * moving fills. Days are closed in the Diary. The rules are in lib/savings.ts.
  */
 import { useCallback, useEffect, useState } from "react";
-import InfoButton from "../components/InfoButton";
 import { MultiSpark, StoreBar, dayLabel } from "../components/BodyCharts";
 import { CardioCard, Head } from "./BodyStores";
 import { loadBodySnapshot } from "../lib/body";
 import type { BodySnapshot } from "../lib/body";
 import { todayStr } from "../lib/db";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
-import { useUp, useUpLabel } from "../lib/navigation";
 import {
   ACCOUNT_DAYS,
   KCAL_PER_KG,
@@ -21,10 +19,9 @@ import {
   STRENGTH_WEEKLY_SESSIONS,
   loadMovement,
   loadSavings,
-  setDayClosed,
   setSavingsGoal,
 } from "../lib/savings";
-import type { FilledStore, MovementStores, Savings, SavingsDay } from "../lib/savings";
+import type { FilledStore, MovementStores, Savings } from "../lib/savings";
 import { GOAL_STORE_ROOM } from "../lib/storeModels";
 
 const int = (v: number) => Math.round(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
@@ -84,7 +81,8 @@ function SavingsCard({ s }: { s: Savings }) {
               than you eat: roughly {int(KCAL_PER_KG)} for each kilo.
             </p>
             <p>
-              A closed day pays in what your watch says you burned, all day, less
+              Turn on &ldquo;Everything logged&rdquo; at the end of a day in the
+              Diary to close it. A closed day pays in what your watch says you burned, all day, less
               what you ate, up to {int(MAX_DAY_SAVING)} kcal. An open day pays in
               nothing, because something may be missing. If you logged more than
               you burned, that&apos;s taken out either way.
@@ -181,76 +179,6 @@ function AccountCard({ s }: { s: Savings }) {
   );
 }
 
-function DayRow({ d, onToggle }: { d: SavingsDay; onToggle: () => void }) {
-  const r = round10(d.saved);
-  return (
-    <div className="close-row">
-      <div>
-        <div>{dayLabel(d.day)}</div>
-        <div className="muted small">
-          ate {int(d.eaten)} · burned {d.burned == null ? "unknown" : int(d.burned)}
-        </div>
-      </div>
-      {(d.closed || r < 0) && (
-        <b style={{ color: r < 0 ? "var(--warn)" : "var(--accent)" }}>{r < 0 ? `−${int(-r)}` : `+${int(r)}`}</b>
-      )}
-      <button type="button" className={`btn btn-sm${d.closed ? " btn-ghost" : ""}`} aria-pressed={d.closed} onClick={onToggle}>
-        {d.closed ? "✓ Closed" : "Close day"}
-      </button>
-    </div>
-  );
-}
-
-// Spec: SAV-3
-function DaysCard({ s, onToggle }: { s: Savings; onToggle: (day: string, closed: boolean) => void }) {
-  const [all, setAll] = useState(false);
-  const newest = [...s.days].reverse();
-  const shown = all ? newest : newest.slice(0, ACCOUNT_DAYS);
-  return (
-    <div className="card level-card">
-      <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
-        📒 Days
-        <InfoButton title="Days">
-          <p>
-            Close a day when everything you ate is logged. Only closed days pay
-            into your savings. Forgot something? Leave it open: it costs you
-            nothing but that day.
-          </p>
-          <p>
-            Tap a closed day to open it again. Today pays in at midnight, when
-            the watch has the whole day.
-          </p>
-        </InfoButton>
-      </div>
-      <div className="close-row">
-        <div>
-          <div>Today</div>
-          <div className="muted small">
-            ate {int(s.today.eaten)}
-            {s.today.closed && " · pays in at midnight"}
-          </div>
-        </div>
-        <button
-          type="button"
-          className={`btn btn-sm${s.today.closed ? " btn-ghost" : ""}`}
-          aria-pressed={s.today.closed}
-          onClick={() => onToggle(s.today.day, !s.today.closed)}
-        >
-          {s.today.closed ? "✓ Closed" : "Close day"}
-        </button>
-      </div>
-      {shown.map((d) => (
-        <DayRow key={d.day} d={d} onToggle={() => onToggle(d.day, !d.closed)} />
-      ))}
-      {newest.length > shown.length && (
-        <button type="button" className="btn btn-ghost store-link" onClick={() => setAll(true)}>
-          Earlier days
-        </button>
-      )}
-    </div>
-  );
-}
-
 // Spec: SAV-7
 function MoveCard({ title, store, color, unit, text }: { title: string; store: FilledStore; color: string; unit: string; text: string }) {
   const say = (v: number) => (store.goal < 10 ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) : int(v));
@@ -288,8 +216,6 @@ export default function SavingsPage() {
   const [data, setData] = useState<{ snap: BodySnapshot; savings: Savings | null; move: MovementStores } | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
-  const up = useUp("/body");
-  const upLabel = useUpLabel("Body", "/body");
 
   const load = useCallback(async () => {
     const now = Date.now();
@@ -312,9 +238,6 @@ export default function SavingsPage() {
   const s = data?.savings ?? null;
   return (
     <div className="page">
-      <button type="button" className="btn btn-ghost btn-sm" style={{ marginBottom: 10 }} onClick={up}>
-        ‹ {upLabel}
-      </button>
       <header className="page-header">
         <h1 className="page-title">Savings</h1>
       </header>
@@ -332,7 +255,6 @@ export default function SavingsPage() {
             <>
               <SavingsCard s={s} />
               <AccountCard s={s} />
-              <DaysCard s={s} onToggle={(day, closed) => void setDayClosed(day, closed)} />
             </>
           )}
           <div className="section-title">Moving</div>

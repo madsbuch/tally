@@ -57,7 +57,16 @@
     },
     {
       "id": "TAL-3",
-      "text": "The app has five tabs, in this order: Diary, Summary, Body, Coach, Settings."
+      "text": "The app has six tabs, in this order: Diary, Summary, Savings, Body, Coach, Settings.",
+      "history": [
+        {
+          "version": 1,
+          "text": "The app has five tabs, in this order: Diary, Summary, Body, Coach, Settings.",
+          "reason": "The savings goal gets a screen of its own.",
+          "date": "2026-12-29"
+        }
+      ],
+      "version": 2
     },
     {
       "id": "TAL-4",

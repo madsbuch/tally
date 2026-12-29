@@ -94,6 +94,7 @@ import {
   loadGoalSettings,
 } from "../lib/goals";
 import type { DayGoal, PeriodGoal } from "../lib/goals";
+import { isDayClosed, setDayClosed } from "../lib/savings";
 import { CARDIO_MIN_AVG_HR } from "../lib/exerciseGoals";
 import BackupReminder from "../components/BackupReminder";
 import { confirmAction } from "../lib/confirm";
@@ -916,6 +917,8 @@ export default function DiaryPage() {
   /** The day's "Incomplete tracking" mark. */
   const [incomplete, setIncomplete] = useState(false);
   const [incompleteSaving, setIncompleteSaving] = useState(false);
+  /** Closed for the savings goal; null when the day isn't one it counts. */
+  const [closed, setClosed] = useState<boolean | null>(null);
   const [glucoseUnit, setGlucoseUnit] = useState<GlucoseUnit>("mmol");
   const [sleep, setSleep] = useState<SleepSession[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -1039,8 +1042,9 @@ export default function DiaryPage() {
       getGlucoseUnit().catch((): GlucoseUnit => "mmol"),
       listPerformanceLogsForRange(day, day).catch((): PerformanceLog[] => []),
       isDayIncomplete(day).catch(() => false),
+      isDayClosed(day).catch(() => null),
     ])
-      .then(([e, w, s, c, sl, st, br, gu, pl, inc]) => {
+      .then(([e, w, s, c, sl, st, br, gu, pl, inc, cl]) => {
         if (!alive) return;
         shownDayRef.current = day;
         setEntries(e);
@@ -1053,6 +1057,7 @@ export default function DiaryPage() {
         setGlucoseUnit(gu);
         setPerfLogs(pl);
         setIncomplete(inc);
+        setClosed(cl);
       })
       .catch((err) => {
         if (alive) setLoadError(errMsg(err));
@@ -1898,6 +1903,37 @@ export default function DiaryPage() {
             </div>
           )}
 
+          {/* Spec: SAV-3 */}
+          {closed != null && (
+            <button
+              className="info-row zone2-toggle day-closed-toggle"
+              role="switch"
+              aria-checked={closed}
+              disabled={incompleteSaving}
+              onClick={() => {
+                const next = !closed;
+                setIncompleteSaving(true);
+                setDayClosed(day, next)
+                  .then(() => {
+                    setClosed(next);
+                    if (next) setIncomplete(false);
+                  })
+                  .catch((err: unknown) => setLoadError(errMsg(err)))
+                  .finally(() => setIncompleteSaving(false));
+              }}
+            >
+              <span>
+                <span className="zone2-toggle-label">Everything logged</span>
+                <span className="small muted zone2-toggle-help">
+                  {closed ? "Closed: counts towards your savings" : "Turn on to count this day in your savings"}
+                </span>
+              </span>
+              <span className={`zone2-switch${closed ? " zone2-switch-on" : ""}`} aria-hidden="true">
+                <span />
+              </span>
+            </button>
+          )}
+
           {/* At the end of the day's list; the coach can see the mark. */}
           <button
             className="info-row zone2-toggle day-incomplete-toggle"
@@ -1907,9 +1943,11 @@ export default function DiaryPage() {
             onClick={() => {
               const next = !incomplete;
               setIncompleteSaving(true);
-              setDayIncomplete(day, next)
+              (next && closed ? setDayClosed(day, false) : Promise.resolve())
+                .then(() => setDayIncomplete(day, next))
                 .then(() => {
                   setIncomplete(next);
+                  if (next) setClosed((c) => (c == null ? null : false));
                 })
                 .catch((err: unknown) => setLoadError(errMsg(err)))
                 .finally(() => setIncompleteSaving(false));
