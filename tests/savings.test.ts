@@ -9,9 +9,9 @@ const day = (over: Partial<Parameters<typeof sav.settle>[0]>) =>
 
 describe("settling a day", () => {
   // Spec: SAV-2
-  test("closing out pays the metabolic rate less what was eaten, up to the cap", () => {
+  test("closing out pays the metabolic rate less what was eaten, all of it", () => {
     expect(day({})).toBe(400);
-    expect(day({ eaten: 0 })).toBe(sav.MAX_DAY_SAVING);
+    expect(day({ eaten: 268, rate: 2541 })).toBe(2273);
     expect(day({ rate: null })).toBe(0);
   });
   // Spec: SAV-3
@@ -92,7 +92,7 @@ describe("from the diary", () => {
     await sav.setDayClosed("2026-11-09", true);
     await sav.setDayClosed("2026-11-11", true);
     await sav.setDayClosed("2026-11-12", true);
-    expect(await load()).toMatchObject({ saved: 2500, streak: 2 });
+    expect(await load()).toMatchObject({ saved: 4000, streak: 2 });
     expect(await sav.dayClosing("2026-11-09")).toEqual({ at: NOW.toISOString(), paid: 700 });
     expect(await sav.dayClosing("2026-11-10")).toBeNull();
 
@@ -102,7 +102,7 @@ describe("from the diary", () => {
     expect(await sav.takeSeen(1500)).toBe(1500);
 
     await db.setDayIncomplete("2026-11-09", true);
-    expect(must(await load(), "savings").saved).toBe(1800);
+    expect(must(await load(), "savings").saved).toBe(3300);
     expect(await sav.dayClosing("2026-11-09")).toBeNull();
     await sav.setDayClosed("2026-11-09", true);
     expect(await db.isDayIncomplete("2026-11-09")).toBe(false);

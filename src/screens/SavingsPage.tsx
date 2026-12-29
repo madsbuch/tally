@@ -15,7 +15,6 @@ import {
   KCAL_PER_KG,
   SCALE_SLACK_KG,
   claimWeighIn,
-  MAX_DAY_SAVING,
   loadSavings,
   claimWorkout,
   setDayClosed,
@@ -239,7 +238,7 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
             <p>
               The bank holds your metabolic rate, what your body burns in a day at
               rest, less what you ate. Close out the day when everything is logged,
-              and it goes into the jar, up to {int(MAX_DAY_SAVING)} kcal. Food you
+              and it goes into the jar. Food you
               log after that is taken back out.
             </p>
             <p>

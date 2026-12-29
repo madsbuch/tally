@@ -36,8 +36,6 @@ import type { Workout } from "./types";
 
 /** Calories in a kilo of body fat, near enough. */
 export const KCAL_PER_KG = 7700;
-/** The most closing out can pay, so skipping food isn't the way to save. */
-export const MAX_DAY_SAVING = 1000;
 export const STRENGTH_WEEKLY_SESSIONS = 2;
 export const STEPS_DAILY = 8000;
 /** Days the weight is averaged over: water moves it by a kilo or more. */
@@ -78,7 +76,7 @@ export interface DayFigures {
 // Spec: SAV-4
 // Spec: SAV-12
 export function settle({ isToday, ...d }: DayFigures): SavingsDay {
-  const bank = d.rate == null ? 0 : Math.min(MAX_DAY_SAVING, d.rate - d.eaten);
+  const bank = d.rate == null ? 0 : d.rate - d.eaten;
   const paid = d.closed ? bank : isToday ? 0 : Math.min(0, bank);
   return { ...d, bank, saved: d.claimed + paid };
 }

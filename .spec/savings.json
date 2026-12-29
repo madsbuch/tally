@@ -65,7 +65,16 @@
     },
     {
       "id": "SAV-2",
-      "text": "Closing out a day pays the user's metabolic rate less the calories logged that day, at most `savings.max-day`. It doesn't go by the daily target and leaves exercise out."
+      "text": "Closing out a day pays the user's metabolic rate less the calories logged that day. It doesn't go by the daily target and leaves exercise out.",
+      "version": 2,
+      "history": [
+        {
+          "version": 1,
+          "text": "Closing out a day pays the user's metabolic rate less the calories logged that day, at most `savings.max-day`. It doesn't go by the daily target and leaves exercise out.",
+          "reason": "The user never asked for a limit, and it made the bank show less than the rate less what was eaten.",
+          "date": "2026-12-29"
+        }
+      ]
     },
     {
       "id": "SAV-3",
