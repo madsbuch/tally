@@ -199,7 +199,7 @@ export function placeName(path: string): string {
     return "Chat";
   }
   if (first === "nutrients") return second === "progress" ? "Progress" : "Summary";
-  if (first === "body") return "Body";
+  if (first === "body") return second === "savings" ? "Savings" : "Body";
   if (first === "settings") {
     if (second === "sync") return "Sync";
     if (second === "costs") return "Costs";

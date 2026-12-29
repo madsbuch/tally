@@ -14,6 +14,7 @@ export type Path =
   | `/assistant/manuals/:manualId`
   | `/assistant/memory`
   | `/body`
+  | `/body/savings`
   | `/entry/:kind/:id`
   | `/nutrients`
   | `/nutrients/progress`

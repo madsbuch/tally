@@ -823,6 +823,22 @@ export const RecapSeenSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
 });
 
+const LocalDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** The savings goal (see lib/savings.ts). Ours, so strict: throws on corruption rather than starting over. */
+const SavingsPlanSchema = z.object({
+  kg: z.number().positive(),
+  startDay: LocalDay,
+  /** Days said to be fully logged. */
+  closed: z.array(LocalDay),
+});
+export type SavingsPlan = z.infer<typeof SavingsPlanSchema>;
+
+/** Null when no goal is set. */
+export function parseSavingsPlan(raw: string | null): SavingsPlan | null {
+  return raw == null || raw === "" ? null : SavingsPlanSchema.parse(parseJson(raw));
+}
+
 /** Streak-freeze bookkeeping (see lib/streak.ts). Tolerant: junk fields reset. */
 export const StreakStateSchema = z.object({
   /**

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
+  "title": "Savings",
+  "summary": "The weight to lose as a savings account that only well-kept days pay into.",
+  "stories": [
+    {
+      "id": "US-23",
+      "as": "someone who wants to lose weight",
+      "want": "to see the calories I've saved up towards the kilos I want to lose",
+      "soThat": "a day of eating less or moving more counts towards something",
+      "requirements": [
+        "#SAV-1",
+        "#SAV-2",
+        "#SAV-5",
+        "#SAV-6"
+      ]
+    },
+    {
+      "id": "US-24",
+      "as": "someone who sometimes forgets to log",
+      "want": "days I didn't log fully to earn nothing, without losing what I've saved",
+      "soThat": "tracking pays and one missed day doesn't spoil it",
+      "requirements": [
+        "#SAV-3",
+        "#SAV-4"
+      ]
+    },
+    {
+      "id": "US-25",
+      "as": "someone who walks and lifts as well as doing cardio",
+      "want": "steps and strength sessions to count towards goals of their own",
+      "soThat": "long walks count for something without standing in for cardio",
+      "requirements": [
+        "#SAV-7"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "SAV-1",
+      "text": "The savings goal is a number of kilos to lose since a chosen day, shown as calories at `savings.kcal-per-kg` a kilo. Changing the goal keeps the days closed."
+    },
+    {
+      "id": "SAV-2",
+      "text": "A finished day saves the watch's total burn for it less the calories logged, at most `savings.max-day`. A day without a total burn saves nothing."
+    },
+    {
+      "id": "SAV-3",
+      "text": "A day pays into the savings only once the user has closed it, saying everything was logged. It can be opened again. Closing takes off the Diary's Incomplete tracking mark, and setting that mark opens the day. Today can be closed, and pays in when it is over."
+    },
+    {
+      "id": "SAV-4",
+      "text": "A day that isn't closed neither pays in nor takes away what was saved before, except that logging more than was burned is taken out, closed or not."
+    },
+    {
+      "id": "SAV-5",
+      "text": "Next to what the savings come to in kilos stands what the scale says was lost: the latest week's average weight against the week the savings started. It is shown from a week after the start."
+    },
+    {
+      "id": "SAV-6",
+      "text": "The Savings page shows the last 7 finished days since the start against the daily target, with exercise taken off, as banked or over. A day under the target counts only when closed; a day over it always counts."
+    },
+    {
+      "id": "SAV-7",
+      "text": "Strength and steps are stores like cardio, kept beside it: strength is filled by sessions, `savings.strength-sessions` a week whatever their length, and steps by every step the watch counts, `savings.steps` a day. Neither pays calories into the savings by itself."
+    },
+    {
+      "id": "SAV-8",
+      "text": "The coach can read the savings, the goal, the scale's figure and how many days were closed, as shown, and treats them like the Body tab's charts.",
+      "related": [
+        "body#BODY-28"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "id": "savings.kcal-per-kg",
+      "type": "number",
+      "value": 7700,
+      "unit": "kcal"
+    },
+    {
+      "id": "savings.max-day",
+      "type": "number",
+      "value": 1000,
+      "unit": "kcal"
+    },
+    {
+      "id": "savings.strength-sessions",
+      "type": "number",
+      "value": 2,
+      "unit": "sessions a week"
+    },
+    {
+      "id": "savings.steps",
+      "type": "number",
+      "value": 8000,
+      "unit": "steps a day"
+    }
+  ]
+}

@@ -601,6 +601,8 @@ export const SETTING_KEYS = {
   foodCountry: "food_country",
   /** "mmol" | "mgdl": how glucose readings are typed in and shown. */
   glucoseUnit: "glucose_unit",
+  /** JSON blob: the weight to lose, since when, and the days closed (see lib/savings.ts). */
+  savingsPlan: "savings_plan",
 } as const;
 
 // Spec: tandem.SYN-15
