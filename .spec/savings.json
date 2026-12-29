@@ -35,24 +35,33 @@
       "requirements": [
         "#SAV-7"
       ]
+    },
+    {
+      "id": "US-26",
+      "as": "someone who has just worked out",
+      "want": "to claim what I burned right away",
+      "soThat": "exercising feels rewarding before the day is over",
+      "requirements": [
+        "#SAV-12"
+      ]
     }
   ],
   "requirements": [
     {
       "id": "SAV-1",
-      "text": "The savings goal is a number of kilos to lose since a chosen day, shown as calories at `savings.kcal-per-kg` a kilo. Changing the goal keeps the days closed."
+      "text": "The savings goal is a number of kilos to lose since a chosen day, shown as calories at `savings.kcal-per-kg` a kilo. Changing the goal keeps the days closed and the workouts claimed."
     },
     {
       "id": "SAV-2",
-      "text": "A finished day saves the watch's total burn for it less the calories logged, at most `savings.max-day`. A day without a total burn saves nothing."
+      "text": "Closing out a day pays the user's metabolic rate less the calories logged that day, at most `savings.max-day`. It doesn't go by the daily target and leaves exercise out."
     },
     {
       "id": "SAV-3",
-      "text": "A day pays into the savings only once the user has closed it out on the Savings page, saying everything was logged. The Diary then shows a \"Closed out\" line on that day with what it paid in; deleting the line opens the day again and takes that back out. Closing takes off the Incomplete tracking mark, and setting that mark opens the day. Today can be closed out: it pays in what it has so far, and what is burned until midnight follows."
+      "text": "A day pays into the savings only once the user has closed it out on the Savings page, saying everything was logged. The Diary then shows a \"Closed out\" line on that day with what it paid in; deleting the line opens the day again and takes that back out. Closing takes off the Incomplete tracking mark, and setting that mark opens the day. Today can be closed out, for the whole day's metabolic rate."
     },
     {
       "id": "SAV-4",
-      "text": "A day that isn't closed neither pays in nor takes away what was saved before, except that logging more than was burned is taken out, closed or not."
+      "text": "A finished day that isn't closed pays in nothing and doesn't take away what was saved before, except that eating over the metabolic rate is taken out, closed or not."
     },
     {
       "id": "SAV-5",
@@ -68,7 +77,7 @@
     },
     {
       "id": "SAV-7",
-      "text": "Strength and steps are stores like cardio, kept beside it: strength is filled by sessions, `savings.strength-sessions` a week whatever their length, and steps by every step the watch counts, `savings.steps` a day. Neither pays calories into the savings by itself."
+      "text": "Strength and steps are stores like cardio, shown next to it on the Body tab: strength is filled by sessions, `savings.strength-sessions` a week whatever their length, and steps by every step the watch counts, `savings.steps` a day. Neither pays calories into the savings by itself."
     },
     {
       "id": "SAV-8",
@@ -87,7 +96,15 @@
     },
     {
       "id": "SAV-11",
-      "text": "Next to the jar stands the bank: what a day would pay in, with what was eaten and burned. It opens on today, or before noon on yesterday when that is still open, and other days since the start can be stepped to one at a time. Closing out sends what is in the bank into the jar."
+      "text": "Next to the jar stands the bank: what closing out a day would pay, with the metabolic rate and what was eaten. It opens on today, or before noon on yesterday when that is still open, and other days since the start can be stepped to one at a time. Closing out sends what is in the bank into the jar."
+    },
+    {
+      "id": "SAV-12",
+      "text": "A workout since the start can be claimed on the Savings page, one at a time, newest first: the calories it burned go into the jar, whether or not its day is closed out. Claiming makes no line in the Diary."
+    },
+    {
+      "id": "SAV-13",
+      "text": "The metabolic rate is what Garmin says was burned in a day apart from being active, the middle value of the last `savings.rate-window`; without that it is estimated at `savings.rate-per-kg` for each kilo of the latest weight. A day keeps the rate it was closed out at."
     }
   ],
   "values": [
@@ -120,6 +137,17 @@
       "type": "number",
       "value": 100,
       "unit": "kcal"
+    },
+    {
+      "id": "savings.rate-window",
+      "type": "duration",
+      "value": "28d"
+    },
+    {
+      "id": "savings.rate-per-kg",
+      "type": "number",
+      "value": 22,
+      "unit": "kcal a day"
     }
   ]
 }

@@ -77,7 +77,7 @@ import {
   localStamp,
   parseLocalMoment,
 } from "./body";
-import { loadSavings } from "./savings";
+import { loadMovement, loadSavings } from "./savings";
 import { lastCupTonight } from "./bodyBedtime";
 import { GRAMS_PER_DRINK } from "./bodyModel";
 import { TRAINING } from "./storeModels";
@@ -1302,7 +1302,7 @@ export async function executeAssistantTool(
     const { snap: b, intake, profile } = await loadBodySnapshot(new Date(atMs));
     const cup = lastCupTonight(intake, profile, b.at);
     const week = b.calories;
-    const savings = await loadSavings(b.at);
+    const [savings, move] = await Promise.all([loadSavings(b.at), loadMovement(b.at)]);
     const stamp = (ms: number | null) => (ms == null ? "not within 48 h" : localStamp(ms));
     return JSON.stringify({
       at: localStamp(b.at),
@@ -1447,10 +1447,12 @@ export async function executeAssistantTool(
             : "no chart: today is marked as incomplete tracking",
         protein: { g: round(b.protein.now, 0), baseline_g: round(b.protein.goal, 0) },
         cardio: { min: round(b.cardio.now, 0), baseline_min: round(b.cardio.goal, 0) },
+        strength: { sessions: round(move.strength.now, 1), baseline_sessions: move.strength.goal },
+        steps: { steps: round(move.steps.now, 0), baseline_steps: move.steps.goal },
         // Spec: SAV-8
         savings: savings
           ? compact({
-              what: "Their weight goal as calories saved: burned less eaten, paid in only by days they closed as fully logged",
+              what: "Their weight goal as calories saved: each day they closed as fully logged pays their metabolic rate less what they ate, and each workout they claimed what it burned",
               saved_kcal: round(savings.saved, 0),
               goal_kcal: savings.goalKcal,
               goal_kg: savings.plan.kg,

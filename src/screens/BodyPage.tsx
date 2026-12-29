@@ -56,6 +56,8 @@ import {
 import {
   BetaAlanineCard,
   CardioCard,
+  StepsCard,
+  StrengthCard,
   FerritinCard,
   GlycogenCard,
   LabLink,
@@ -72,6 +74,8 @@ import AskCoach from "../components/AskCoach";
 import { lastCupTonight } from "../lib/bodyBedtime";
 import type { LastCup } from "../lib/bodyBedtime";
 import { nightPatterns } from "../lib/bodyNights";
+import { loadMovement } from "../lib/savings";
+import type { MovementStores } from "../lib/savings";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 
 const WORKING_PCT = Math.round(CREATINE_WORKING * 100);
@@ -110,6 +114,7 @@ export default function BodyPage() {
   const [intake, setIntake] = useState<Intake | null>(null);
   const [profile, setProfile] = useState<BodyProfile | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [move, setMove] = useState<MovementStores | null>(null);
 
   const load = useCallback(async () => {
     const today = todayStr();
@@ -118,6 +123,7 @@ export default function BodyPage() {
     setIntake(i);
     setProfile(p);
     setNow(Date.now());
+    setMove(await loadMovement(Date.now()));
   }, []);
 
   useEffect(() => {
@@ -287,6 +293,8 @@ export default function BodyPage() {
           <div className="section-title">Stores</div>
           <ProteinCard snap={snap} />
           <CardioCard snap={snap} />
+          {move && <StrengthCard store={move.strength} />}
+          {move && <StepsCard store={move.steps} />}
 
           <div className="card level-card">
             <div className="level-head">

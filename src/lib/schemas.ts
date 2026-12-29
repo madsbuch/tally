@@ -829,8 +829,10 @@ const LocalDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const SavingsPlanSchema = z.object({
   kg: z.number().positive(),
   startDay: LocalDay,
-  /** Days said to be fully logged, and when that was said. */
-  closed: z.array(z.object({ day: LocalDay, at: z.string() })),
+  /** Days said to be fully logged, when that was said, and the metabolic rate they were closed at. */
+  closed: z.array(z.object({ day: LocalDay, at: z.string(), rate: z.number().positive() })),
+  /** Ids of the workouts claimed. */
+  claimed: z.array(z.string()),
 });
 export type SavingsPlan = z.infer<typeof SavingsPlanSchema>;
 

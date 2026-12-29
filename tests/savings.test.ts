@@ -5,28 +5,38 @@ const db = await import("../src/lib/db");
 const sav = await import("../src/lib/savings");
 
 const day = (over: Partial<Parameters<typeof sav.settle>[0]>) =>
-  sav.settle({ day: "2026-11-10", eaten: 1800, burned: 2500, closed: true, isToday: false, ...over });
+  sav.settle({ day: "2026-11-10", eaten: 1500, rate: 1900, claimed: 0, closed: true, isToday: false, ...over }).saved;
 
 describe("settling a day", () => {
   // Spec: SAV-2
-  test("saves what was burned less what was eaten, up to the cap", () => {
-    expect(day({}).saved).toBe(700);
-    expect(day({ eaten: 0 }).saved).toBe(sav.MAX_DAY_SAVING);
-    expect(day({ burned: null }).saved).toBe(0);
+  test("closing out pays the metabolic rate less what was eaten, up to the cap", () => {
+    expect(day({})).toBe(400);
+    expect(day({ eaten: 0 })).toBe(sav.MAX_DAY_SAVING);
+    expect(day({ rate: null })).toBe(0);
   });
   // Spec: SAV-3
   // Spec: SAV-4
   test("forgetting to log never pays, and overeating shows closed or not", () => {
-    expect(day({ eaten: 900, closed: false })).toMatchObject({ saved: 0 });
-    expect(day({ eaten: 3000, closed: false }).saved).toBe(-500);
-    expect(day({ eaten: 3000 }).saved).toBe(-500);
+    expect(day({ eaten: 900, closed: false })).toBe(0);
+    expect(day({ eaten: 2200, closed: false })).toBe(-300);
+    expect(day({ eaten: 2200 })).toBe(-300);
+    expect(day({ eaten: 2200, closed: false, isToday: true })).toBe(0);
   });
-  // Spec: SAV-3
-  test("today pays in what it has so far once closed, and never takes any out", () => {
-    expect(day({ isToday: true })).toMatchObject({ bank: 700, saved: 700 });
-    expect(day({ isToday: true, closed: false })).toMatchObject({ bank: 700, saved: 0 });
-    expect(day({ isToday: true, eaten: 3000 })).toMatchObject({ bank: -500, saved: 0 });
+  // Spec: SAV-12
+  test("a claimed workout is its own, whatever the day does", () => {
+    expect(day({ claimed: 420 })).toBe(820);
+    expect(day({ claimed: 420, closed: false })).toBe(420);
+    expect(day({ claimed: 420, closed: false, isToday: true })).toBe(420);
+    expect(day({ claimed: 420, eaten: 2200 })).toBe(120);
   });
+});
+
+// Spec: SAV-13
+test("the metabolic rate is Garmin's total less active, else by weight", () => {
+  const g = (caloriesTotal: number | null, caloriesActive: number | null) => ({ caloriesTotal, caloriesActive });
+  expect(sav.metabolicRate([g(2500, 600), g(900, 100), g(3100, 1190), g(2400, null)], 90)).toBe(1900);
+  expect(sav.metabolicRate([], 90)).toBe(90 * sav.RATE_PER_KG);
+  expect(sav.metabolicRate([], null)).toBeNull();
 });
 
 // Spec: SAV-5
@@ -55,13 +65,13 @@ describe("from the diary", () => {
     setSystemTime(NOW);
     for (const [d, kcal] of [["2026-11-09", 1800], ["2026-11-10", 900], ["2026-11-11", 1700]] as const) {
       await db.addFoodEntry({ eaten_at: new Date(`${d}T12:00:00`).toISOString(), title: "Mad", description: null, photo_path: null, nutrients: { calories: kcal }, model_id: null, icon: null });
-      sqlite.query("INSERT INTO health_metrics (day, calories_total, updated_at) VALUES (?, 2500, '')").run(d);
+      sqlite.query("INSERT INTO garmin_days (day, calories_total, calories_active, raw, fetched_at) VALUES (?, 2500, 0, '{}', '')").run(d);
     }
   });
   afterAll(() => {
     setSystemTime();
     sqlite.query("DELETE FROM settings WHERE key = 'savings_plan'").run();
-    for (const t of ["food_entries", "health_metrics", "incomplete_days"]) sqlite.query(`DELETE FROM ${t} WHERE day BETWEEN '2026-11-09' AND '2026-11-12'`).run();
+    for (const t of ["food_entries", "garmin_days", "incomplete_days"]) sqlite.query(`DELETE FROM ${t} WHERE day BETWEEN '2026-11-09' AND '2026-11-12'`).run();
   });
   const load = async () => sav.loadSavings(NOW.getTime());
 
@@ -74,8 +84,8 @@ describe("from the diary", () => {
     await sav.setDayClosed("2026-11-09", true);
     await sav.setDayClosed("2026-11-11", true);
     await sav.setDayClosed("2026-11-12", true);
-    expect(await load()).toMatchObject({ saved: 1500, streak: 2 });
-    expect(await sav.dayClosing("2026-11-09")).toEqual({ at: NOW.toISOString(), saved: 700 });
+    expect(await load()).toMatchObject({ saved: 2500, streak: 2 });
+    expect(await sav.dayClosing("2026-11-09")).toEqual({ at: NOW.toISOString(), paid: 700 });
     expect(await sav.dayClosing("2026-11-10")).toBeNull();
 
     // Spec: SAV-9
@@ -84,12 +94,24 @@ describe("from the diary", () => {
     expect(await sav.takeSeen(1500)).toBe(1500);
 
     await db.setDayIncomplete("2026-11-09", true);
-    expect(must(await load(), "savings").saved).toBe(800);
+    expect(must(await load(), "savings").saved).toBe(1800);
     expect(await sav.dayClosing("2026-11-09")).toBeNull();
     await sav.setDayClosed("2026-11-09", true);
     expect(await db.isDayIncomplete("2026-11-09")).toBe(false);
     await sav.setDayClosed("2026-11-11", false);
+    await sav.setDayClosed("2026-11-12", false);
     expect(must(await load(), "savings").saved).toBe(700);
+    // Spec: SAV-12
+    const w = await db.addWorkout({ performed_at: new Date("2026-11-11T17:00:00").toISOString(), title: "Løb", description: null, calories_burned: 300, duration_min: 30, photo_path: null, icon: null, avg_hr: null });
+    expect(must(await load(), "savings").claims.map((c) => c.workout.id)).toEqual([w]);
+    await Promise.all([sav.claimWorkout(w), sav.claimWorkout(w)]);
+    expect(await load()).toMatchObject({ saved: 1000, claims: [] });
+    expect(await sav.dayClosing("2026-11-11")).toBeNull();
+    // A day keeps the rate it was closed at.
+    sqlite.query("UPDATE garmin_days SET calories_total = 2000 WHERE day BETWEEN '2026-11-09' AND '2026-11-11'").run();
+    expect(must(await load(), "savings").saved).toBe(1000);
+    await db.deleteWorkout(w);
+
     await sav.setSavingsGoal(8, "2026-11-09");
     expect(await load()).toMatchObject({ goalKcal: 61600, saved: 700 });
   });

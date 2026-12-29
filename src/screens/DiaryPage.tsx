@@ -918,7 +918,7 @@ export default function DiaryPage() {
   const [incomplete, setIncomplete] = useState(false);
   const [incompleteSaving, setIncompleteSaving] = useState(false);
   /** The day's "Closed out" line; null while it's open. */
-  const [closing, setClosing] = useState<{ at: string; saved: number } | null>(null);
+  const [closing, setClosing] = useState<{ at: string; paid: number } | null>(null);
   const [glucoseUnit, setGlucoseUnit] = useState<GlucoseUnit>("mmol");
   const [sleep, setSleep] = useState<SleepSession[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -1588,12 +1588,12 @@ export default function DiaryPage() {
           {/* Spec: SAV-3 */}
           {closing && (
             <div className="list-row closing-row">
-              <GlyphThumb glyph="🐷" />
+              <GlyphThumb glyph="🪙" />
               <div className="row-main">
                 <div className="row-title">Closed out</div>
                 <div className="row-sub">
                   {todayStr(new Date(closing.at)) === day ? `${timeOf(closing.at, null)} · ` : ""}
-                  {Math.round(closing.saved).toLocaleString()} kcal {closing.saved < 0 ? "from" : "into"} savings
+                  {Math.abs(Math.round(closing.paid)).toLocaleString()} kcal {closing.paid < 0 ? "from" : "into"} savings
                 </div>
               </div>
               <button

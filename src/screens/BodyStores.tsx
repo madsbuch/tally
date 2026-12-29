@@ -26,6 +26,8 @@ import {
   LOAD_FOCUS,
 } from "../lib/storeModels";
 import { CARDIO_MIN_AVG_HR } from "../lib/exerciseGoals";
+import { STEPS_DAILY, STORE_DAYS_SHOWN, STRENGTH_WEEKLY_SESSIONS } from "../lib/savings";
+import type { FilledStore } from "../lib/savings";
 import { formatAmount } from "../lib/nutrients";
 import { useGo } from "../lib/navigation";
 import InfoButton from "../components/InfoButton";
@@ -185,6 +187,64 @@ export function CardioCard({ snap }: { snap: Snap }) {
         read={(v) => `${Math.round(v)} min`}
       />
     </div>
+  );
+}
+
+// Spec: SAV-7
+function MoveCard({ title, store, color, unit, text }: { title: string; store: FilledStore; color: string; unit: string; text: string }) {
+  const int = (v: number) => Math.round(v).toLocaleString();
+  const say = (v: number) => (store.goal < 10 ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) : int(v));
+  return (
+    <div className="card level-card">
+      <Head
+        title={title}
+        value={say(store.now)}
+        unit={` ${unit}`}
+        info={
+          <>
+            <p>{text}</p>
+            <p>
+              It drains by a week&apos;s goal every week, and holds up to two. The
+              line is the baseline: keep up and you stay around it.
+            </p>
+          </>
+        }
+      />
+      <StoreBar
+        fraction={store.now / (store.goal * GOAL_STORE_ROOM)}
+        series={store.series}
+        color={color}
+        threshold={1 / GOAL_STORE_ROOM}
+        thresholdLabel="baseline"
+        scaleMax={store.goal * GOAL_STORE_ROOM}
+        since={`${STORE_DAYS_SHOWN} days ago`}
+        read={(v) => `${say(v)} ${unit}`}
+      />
+    </div>
+  );
+}
+
+export function StrengthCard({ store }: { store: FilledStore }) {
+  return (
+    <MoveCard
+      title="🏋️ Strength"
+      store={store}
+      color="var(--series-3)"
+      unit="sessions"
+      text={`Strength sessions, ${STRENGTH_WEEKLY_SESSIONS} a week. Each one counts the same, however long it took.`}
+    />
+  );
+}
+
+export function StepsCard({ store }: { store: FilledStore }) {
+  return (
+    <MoveCard
+      title="👟 Steps"
+      store={store}
+      color="var(--series-1)"
+      unit="steps"
+      text={`Every step your watch counts, ${STEPS_DAILY.toLocaleString()} a day. Long walks fill it, recorded as a workout or not.`}
+    />
   );
 }
 

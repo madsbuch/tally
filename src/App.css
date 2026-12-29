@@ -3468,6 +3468,14 @@ textarea.manual-editor {
   background: var(--bg-elev);
 }
 
+.bank.bank-main {
+  padding-top: 12px;
+}
+
+.bank + .bank {
+  margin-top: 8px;
+}
+
 .bank-day {
   display: flex;
   align-items: center;
@@ -3507,14 +3515,10 @@ textarea.manual-editor {
   color: var(--muted);
 }
 
-.bank-pig {
+.bank-glyph {
   position: relative;
   font-size: 34px;
   line-height: 1;
-}
-
-.bank-pig-out {
-  animation: jar-shake 0.5s 2;
 }
 
 /* Across at a steady pace on the outer, up and over on the inner: an arc. */
@@ -3635,43 +3639,12 @@ textarea.manual-editor {
   to { transform: none; }
 }
 
-/* A sheen runs along the stores; one that's kept up glows. */
-.move .tank-fill {
-  position: relative;
-  overflow: hidden;
-}
-
-.move .tank-fill::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 45%) 50%, transparent 70%);
-  transform: translateX(-100%);
-  animation: sheen 3.2s 1.2s ease-in-out infinite;
-}
-
-@keyframes sheen {
-  45%, 100% { transform: translateX(100%); }
-}
-
-.move-lit .level-card {
-  animation: move-glow 2.6s ease-in-out infinite alternate;
-}
-
-@keyframes move-glow {
-  from { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
-  to { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 28%, transparent); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .coin,
   .jar-shaken,
   .jar-shaken .coin,
-  .bank-pig-out,
   .flame-on .flame,
   .kilo-new,
-  .move .tank-fill::after,
-  .move-lit .level-card,
   .savings-chart .store-spark {
     animation: none;
   }

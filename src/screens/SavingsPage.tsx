@@ -1,38 +1,29 @@
 /**
  * The weight to lose as a savings account: what's saved so far next to what
- * the scale says, and the stores moving
- * fills. The day's bank is emptied into the jar here. The rules are in lib/savings.ts.
+ * the scale says, workouts to claim, and the bank. The day's bank is emptied into the jar here. The rules are in lib/savings.ts.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { MultiSpark, StoreBar, dayLabel } from "../components/BodyCharts";
-import { CardioCard, Head } from "./BodyStores";
-import { loadBodySnapshot } from "../lib/body";
-import type { BodySnapshot, GoalStore } from "../lib/body";
+import { MultiSpark, dayLabel } from "../components/BodyCharts";
+import { workoutGlyph } from "../components/EntryBits";
+import { Head } from "./BodyStores";
 import { todayStr } from "../lib/db";
 import CoinJar, { COIN_KCAL, KiloCoins } from "../components/CoinJar";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 import {
   KCAL_PER_KG,
   MAX_DAY_SAVING,
-  STEPS_DAILY,
-  STORE_DAYS_SHOWN,
-  STRENGTH_WEEKLY_SESSIONS,
-  loadMovement,
   loadSavings,
+  claimWorkout,
   setDayClosed,
   setSavingsGoal,
   takeSeen,
 } from "../lib/savings";
-import type { FilledStore, MovementStores, Savings } from "../lib/savings";
-import { GOAL_STORE_ROOM } from "../lib/storeModels";
+import type { Savings } from "../lib/savings";
 
 const int = (v: number) => Math.round(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
 const round10 = (v: number) => Math.round(v / 10) * 10;
 const kg = (v: number) => `${v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
-
-/** A store at its baseline or over lights up. */
-const lit = (g: GoalStore) => (g.now >= g.goal ? "move move-lit" : "move");
 
 /** Counts from one value to the next as the coins fall. */
 function useCountUp(from: number, to: number): number {
@@ -59,7 +50,7 @@ function GoalForm({ savings, onDone }: { savings: Savings | null; onDone: () => 
   const ok = Number.isFinite(value) && value > 0 && value <= 100 && start !== "" && start <= today;
   return (
     <div className="card level-card">
-      <div className="card-title">🐷 Savings goal</div>
+      <div className="card-title">🎯 Savings goal</div>
       <div className="input-row" style={{ marginTop: 12 }}>
         <label>
           <span className="label">Kilos to lose</span>
@@ -83,9 +74,70 @@ function GoalForm({ savings, onDone }: { savings: Savings | null; onDone: () => 
   );
 }
 
-/** Coins seen flying from the bank, and how long until they reach the jar, ms. */
+/** Coins seen flying into the jar, and how long until they reach it, ms. */
 const FLYING = 9;
 const FLIGHT_MS = 650;
+
+/** Coins from wherever `origin` is to the jar's mouth. */
+function useFlight(jar: RefObject<HTMLDivElement | null>, onFly: () => void) {
+  const origin = useRef<HTMLSpanElement>(null);
+  const [flight, setFlight] = useState<{ dx: number; dy: number } | null>(null);
+  const fly = () => {
+    const a = origin.current?.getBoundingClientRect();
+    const b = jar.current?.getBoundingClientRect();
+    if (!a || !b) return;
+    setFlight({ dx: b.left + b.width / 2 - (a.left + a.width / 2), dy: b.top - a.top });
+    onFly();
+  };
+  const coins =
+    flight &&
+    Array.from({ length: FLYING }, (_, i) => (
+      <i key={i} className="bank-x" style={{ "--dx": `${flight.dx}px`, animationDelay: `${i * 35}ms` }}>
+        <i style={{ "--dy": `${flight.dy - 30}px`, animationDelay: `${i * 35}ms` }} />
+      </i>
+    ));
+  return { origin, fly, coins, land: () => setFlight(null) };
+}
+
+// Spec: SAV-12
+/** The newest workout to claim; the next one takes its place. */
+function Exercise({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement | null>; onFly: () => void }) {
+  const { origin, fly, coins } = useFlight(jar, onFly);
+  const [flights, setFlights] = useState(0);
+  const claim = s.claims[0];
+  // Stays while the last one's coins are in the air.
+  if (!claim && flights === 0) return null;
+  const more = s.claims.length - 1;
+  return (
+    <div className="bank bank-main">
+      <span ref={origin} className="bank-glyph">
+        {claim ? workoutGlyph(claim.workout) : "💪"}
+        <span key={flights}>{coins}</span>
+      </span>
+      <div>
+        <b>{claim ? claim.workout.title : "All claimed"}</b>
+        <span>
+          {claim
+            ? `${claim.day === s.today.day ? "Today" : dayLabel(claim.day)}${more > 0 ? ` · ${more} more` : ""}`
+            : "Every workout is in the jar"}
+        </span>
+      </div>
+      {claim && (
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => {
+            setFlights((n) => n + 1);
+            fly();
+            void claimWorkout(claim.workout.id);
+          }}
+        >
+          Claim {int(round10(claim.workout.calories_burned))}
+        </button>
+      )}
+    </div>
+  );
+}
 
 /**
  * The day to close out: today, but in the morning the day before, when that
@@ -100,24 +152,18 @@ function dayToClose(s: Savings): string {
 // Spec: SAV-11
 function Bank({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement | null>; onFly: () => void }) {
   const [day, setDay] = useState(() => dayToClose(s));
-  const [flight, setFlight] = useState<{ dx: number; dy: number } | null>(null);
-  const pig = useRef<HTMLSpanElement>(null);
+  const { origin, fly, coins, land } = useFlight(jar, onFly);
   const all = [...s.days, s.today];
   const at = Math.max(0, all.findIndex((d) => d.day === day));
   const d = all[at] ?? s.today;
   const inBank = d.closed ? 0 : round10(d.bank);
 
   const close = () => {
-    const a = pig.current?.getBoundingClientRect();
-    const b = jar.current?.getBoundingClientRect();
-    if (a && b && inBank > 0) {
-      setFlight({ dx: b.left + b.width / 2 - (a.left + a.width / 2), dy: b.top - a.top });
-      onFly();
-    }
+    if (inBank > 0) fly();
     void setDayClosed(d.day, true);
   };
   const move = (by: number) => {
-    setFlight(null);
+    land();
     setDay(all[at + by]?.day ?? day);
   };
   return (
@@ -132,24 +178,19 @@ function Bank({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement | n
         </button>
       </div>
       <div className="bank-main">
-        <span ref={pig} className={`bank-pig${flight ? " bank-pig-out" : ""}`}>
-          🐷
-          {flight &&
-            Array.from({ length: FLYING }, (_, i) => (
-              <i key={i} className="bank-x" style={{ "--dx": `${flight.dx}px`, animationDelay: `${i * 35}ms` }}>
-                <i style={{ "--dy": `${flight.dy - 30}px`, animationDelay: `${i * 35}ms` }} />
-              </i>
-            ))}
+        <span ref={origin} className="bank-glyph">
+          🪙
+          {coins}
         </span>
         <div>
           <b style={{ color: inBank < 0 ? "var(--warn)" : undefined }}>
             {d.closed ? "Closed out" : inBank < 0 ? `${int(-inBank)} over` : `${int(inBank)} in the bank`}
           </b>
           <span>
-            ate {int(d.eaten)} · burned {d.burned == null ? "unknown" : int(d.burned)}
+            {d.rate == null ? "Needs Garmin or a weight" : `at rest ${int(d.rate)} · ate ${int(d.eaten)}`}
           </span>
         </div>
-        {!d.closed && (
+        {!d.closed && d.rate != null && (
           <button type="button" className="btn btn-primary btn-sm" onClick={close}>
             Close out
           </button>
@@ -175,7 +216,7 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
   return (
     <div className="card level-card">
       <Head
-        title="🐷 Savings"
+        title="🪙 Savings"
         value={int(round10(counted))}
         unit={` of ${int(s.goalKcal)}`}
         info={
@@ -185,24 +226,28 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
               than you eat: roughly {int(KCAL_PER_KG)} for each kilo.
             </p>
             <p>
-              The bank holds what your watch says you burned in a day, less what
-              you ate, up to {int(MAX_DAY_SAVING)} kcal. Close out the day when
-              everything is logged, and it goes into the jar. What you burn after
-              that follows by itself.
+              The bank holds your metabolic rate, what your body burns in a day at
+              rest, less what you ate. Close out the day when everything is logged,
+              and it goes into the jar, up to {int(MAX_DAY_SAVING)} kcal. Food you
+              log after that is taken back out.
             </p>
             <p>
-              A day left open pays in nothing, because something may be missing. If
-              you logged more than you burned, that&apos;s taken out either way. To
-              open a day again, delete its &ldquo;Closed out&rdquo; line in the
-              Diary.
+              Exercise isn&apos;t in the bank. You claim each workout by itself, for
+              what it burned.
+            </p>
+            <p>
+              A day left open pays in nothing, because food may be missing. If you
+              ate over your metabolic rate, that&apos;s taken out either way. To open
+              a day again, delete its &ldquo;Closed out&rdquo; line in the Diary.
             </p>
             <p>
               Each coin is {COIN_KCAL} kcal and a full jar is a kilo.
             </p>
             <p>
               The scale is the check: a week&apos;s average now against the week
-              you started. If it stays behind the savings, some food isn&apos;t
-              logged or the watch counts too much. Water alone can move it a kilo.
+              you started. Everyday moving about isn&apos;t counted, so it may run
+              ahead of the jar. If it falls behind, some food isn&apos;t logged. Water
+              alone can move it a kilo.
             </p>
           </>
         }
@@ -225,6 +270,7 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
           </div>
         </div>
       </div>
+      <Exercise s={s} jar={jar} onFly={() => setFlown(true)} />
       <Bank s={s} jar={jar} onFly={() => setFlown(true)} />
       <KiloCoins from={from} to={s.saved} kg={s.plan.kg} />
       <div className="savings-pair">
@@ -257,53 +303,17 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
   );
 }
 
-// Spec: SAV-7
-function MoveCard({ title, store, color, unit, text }: { title: string; store: FilledStore; color: string; unit: string; text: string }) {
-  const say = (v: number) => (store.goal < 10 ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) : int(v));
-  return (
-    <div className={lit(store)}>
-    <div className="card level-card">
-      <Head
-        title={title}
-        value={say(store.now)}
-        unit={` ${unit}`}
-        info={
-          <>
-            <p>{text}</p>
-            <p>
-              It drains by a week&apos;s goal every week, and holds up to two. The
-              line is the baseline: keep up and you stay around it.
-            </p>
-          </>
-        }
-      />
-      <StoreBar
-        fraction={store.now / (store.goal * GOAL_STORE_ROOM)}
-        series={store.series}
-        color={color}
-        threshold={1 / GOAL_STORE_ROOM}
-        thresholdLabel="baseline"
-        scaleMax={store.goal * GOAL_STORE_ROOM}
-        since={`${STORE_DAYS_SHOWN} days ago`}
-        read={(v) => `${say(v)} ${unit}`}
-      />
-    </div>
-    </div>
-  );
-}
-
 export default function SavingsPage() {
-  const [data, setData] = useState<{ snap: BodySnapshot; savings: Savings | null; from: number; move: MovementStores } | null>(null);
+  const [data, setData] = useState<{ savings: Savings | null; from: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
-    const now = Date.now();
     try {
-      const [{ snap }, savings, move] = await Promise.all([loadBodySnapshot(new Date(now)), loadSavings(now), loadMovement(now)]);
+      const savings = await loadSavings(Date.now());
       const seen = savings ? await takeSeen(savings.saved) : 0;
       // Nothing new in the savings: leave the coins that are falling alone.
-      setData((old) => ({ snap, savings, move, from: old?.savings?.saved === savings?.saved ? (old?.from ?? seen) : seen }));
+      setData((old) => ({ savings, from: old?.savings?.saved === savings?.saved ? (old?.from ?? seen) : seen }));
       setFailed(false);
     } catch (e) {
       console.warn("Savings failed to load", e);
@@ -337,24 +347,6 @@ export default function SavingsPage() {
               <SavingsCard s={s} from={data.from} />
             </>
           )}
-          <div className="section-title">Moving</div>
-          <div className={lit(data.snap.cardio)}>
-            <CardioCard snap={data.snap} />
-          </div>
-          <MoveCard
-            title="🏋️ Strength"
-            store={data.move.strength}
-            color="var(--series-3)"
-            unit="sessions"
-            text={`Strength sessions, ${STRENGTH_WEEKLY_SESSIONS} a week. Each one counts the same, however long it took.`}
-          />
-          <MoveCard
-            title="👟 Steps"
-            store={data.move.steps}
-            color="var(--series-1)"
-            unit="steps"
-            text={`Every step your watch counts, ${int(STEPS_DAILY)} a day. Long walks fill it, recorded as a workout or not.`}
-          />
           {s && !editing && (
             <button type="button" className="btn btn-ghost btn-block" onClick={() => setEditing(true)}>
               Change goal
