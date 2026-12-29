@@ -107,46 +107,6 @@ describe("your nights", () => {
   });
 });
 
-describe("digestion", () => {
-  // Spec: BODY-20
-  test("clears at a steady rate, so twice the food takes twice as long", () => {
-    expect(model.digestingAt([{ at: 0, amount: 600 }], [0, 2 * HOUR, 4 * HOUR, 9 * HOUR])).toEqual([600, 300, 0, 0]);
-    expect(model.digestedBy([{ at: 0, amount: 600 }], 0)).toBe(4 * HOUR);
-    expect(model.digestedBy([{ at: 0, amount: 1200 }], 0)).toBe(8 * HOUR);
-    // A meal on top of one still going waits its turn.
-    expect(model.digestedBy([{ at: 2 * HOUR, amount: 300 }, { at: 0, amount: 600 }], 0)).toBe(6 * HOUR);
-  });
-
-  // Spec: BODY-20
-  // Spec: BODY-21
-  test("the last meal is clear by bed, and a later one isn't", async () => {
-    await eat("Brunch", "2026-11-20T10:00:00.000Z", { calories: 740, carbs_g: 31 });
-    const { intake, snap } = await load();
-    expect(snap.digestion.now).toBeCloseTo(590);
-    expect(snap.digestion.clearAt).toBeCloseTo(NOW + (590 / 150) * HOUR, -1);
-    const bed = NOW + 11 * HOUR;
-    const meal = bedtime.lastMeal(intake, NOW, 600, bed);
-    const at = must(meal.at, "a time");
-    expect(at).toBe(bed - 4 * HOUR);
-    const left = (kcal: number, t: number) =>
-      must(model.digestingAt([...body.recentDoses(body.mealDoses(intake), NOW), { at: t, amount: kcal }], [bed])[0], "kcal");
-    expect(left(600, at)).toBeCloseTo(0);
-    expect(left(600, at + HOUR)).toBeCloseTo(150);
-
-    // Too late for a whole one: what still fits now does.
-    const soon = NOW + 5 * HOUR;
-    const late = bedtime.lastMeal(intake, NOW, 600, soon);
-    expect(late.at).toBeNull();
-    expect(late.roomNow).toBeCloseTo(750 - 590);
-  });
-
-  test("a usual meal is the middle of the logged ones, snacks aside", async () => {
-    const { intake } = await load();
-    expect(bedtime.usualMealKcal(intake, NOW)).toBe(500);
-    expect(bedtime.usualMealKcal({ ...intake, calories: [] }, NOW)).toBe(600);
-  });
-});
-
 describe("calories over the tracked days", () => {
   const today = "2026-11-20";
   const at = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`).getTime();

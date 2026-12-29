@@ -1,7 +1,7 @@
 /**
  * The Body tab: what's in you right now, then fasting.
  *
- * Caffeine, food being digested and alcohol get a curve — where the day's doses have taken you and
+ * Caffeine and alcohol get a curve — where the day's doses have taken you and
  * where they'll take you if nothing else goes in — because the question
  * people bring is about the future: when can I sleep, when is it out of me.
  * Calories get one too, over the last tracked days (lib/calorieWeek.ts).
@@ -67,10 +67,9 @@ import {
 } from "./BodyStores";
 import FastingSection from "./FastingSection";
 import NightsCard from "../components/NightsCard";
-import DigestionCard from "../components/DigestionCard";
 import CalorieWeekCard from "../components/CalorieWeekCard";
 import AskCoach from "../components/AskCoach";
-import { eveningAhead } from "../lib/bodyBedtime";
+import { lastCupTonight } from "../lib/bodyBedtime";
 import type { LastCup } from "../lib/bodyBedtime";
 import { nightPatterns } from "../lib/bodyNights";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
@@ -137,8 +136,8 @@ export default function BodyPage() {
     [intake, profile, now],
   );
 
-  const ahead = useMemo(
-    () => (intake && profile ? eveningAhead(intake, profile, now) : null),
+  const cup = useMemo(
+    () => (intake && profile ? lastCupTonight(intake, profile, now) : null),
     [intake, profile, now],
   );
   const patterns = useMemo(
@@ -218,7 +217,7 @@ export default function BodyPage() {
                   : snap.caffeine.belowSleepAt <= now
                     ? `Under ${CAFFEINE_SLEEP_MG} mg: clear for sleep.`
                     : `Under ${CAFFEINE_SLEEP_MG} mg at ${clockDay(snap.caffeine.belowSleepAt, now)}.`}
-              {ahead?.cup && ` ${lastCupCaption(ahead.cup, now)}`}
+              {cup && ` ${lastCupCaption(cup, now)}`}
             </div>
             <LevelCurve
               level={snap.caffeine}
@@ -233,8 +232,6 @@ export default function BodyPage() {
           </div>
 
           <CalorieWeekCard snap={snap} />
-
-          <DigestionCard snap={snap} meal={ahead?.meal ?? null} />
 
           <div className="card level-card">
             <div className="level-head">

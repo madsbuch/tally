@@ -85,7 +85,11 @@
       "requirements": [
         "#BODY-20",
         "#BODY-21"
-      ]
+      ],
+      "deprecation": {
+        "reason": "Tried it for a day: the user found it doesn't really work and wanted it out.",
+        "date": "2026-12-29"
+      }
     },
     {
       "id": "US-20",
@@ -308,11 +312,19 @@
     },
     {
       "id": "BODY-20",
-      "text": "The Body tab shows how many of the logged calories are still being digested, cleared at a steady `body.digestion-rate` whatever the amount, and when they are all cleared."
+      "text": "The Body tab shows how many of the logged calories are still being digested, cleared at a steady `body.digestion-rate` whatever the amount, and when they are all cleared.",
+      "deprecation": {
+        "reason": "Tried it for a day: the user found it doesn't really work and wanted it out.",
+        "date": "2026-12-29"
+      }
     },
     {
       "id": "BODY-21",
-      "text": "It says the latest time a usual meal can be eaten and be cleared by the usual bedtime; when that has passed, it says how much can still be eaten now and be cleared by then."
+      "text": "It says the latest time a usual meal can be eaten and be cleared by the usual bedtime; when that has passed, it says how much can still be eaten now and be cleared by then.",
+      "deprecation": {
+        "reason": "Tried it for a day: the user found it doesn't really work and wanted it out.",
+        "date": "2026-12-29"
+      }
     },
     {
       "id": "BODY-22",
@@ -403,7 +415,16 @@
     },
     {
       "id": "BODY-28",
-      "text": "The coach can read what the calorie, digestion, protein and cardio charts show, as shown. It treats them as pictures: it can explain one when asked, but doesn't bring them up or base advice on them, going by the diary and the goals instead."
+      "text": "The coach can read what the calorie, protein and cardio charts show, as shown. It treats them as pictures: it can explain one when asked, but doesn't bring them up or base advice on them, going by the diary and the goals instead.",
+      "history": [
+        {
+          "version": 1,
+          "text": "The coach can read what the calorie, digestion, protein and cardio charts show, as shown. It treats them as pictures: it can explain one when asked, but doesn't bring them up or base advice on them, going by the diary and the goals instead.",
+          "reason": "The digestion chart is gone.",
+          "date": "2026-12-29"
+        }
+      ],
+      "version": 2
     }
   ],
   "related": [
@@ -472,7 +493,11 @@
       "id": "body.digestion-rate",
       "type": "number",
       "value": 150,
-      "unit": "kcal per hour"
+      "unit": "kcal per hour",
+      "deprecation": {
+        "reason": "Tried it for a day: the user found it doesn't really work and wanted it out.",
+        "date": "2026-12-29"
+      }
     },
     {
       "id": "body.calorie-days",

@@ -77,7 +77,7 @@ import {
   localStamp,
   parseLocalMoment,
 } from "./body";
-import { eveningAhead } from "./bodyBedtime";
+import { lastCupTonight } from "./bodyBedtime";
 import { GRAMS_PER_DRINK } from "./bodyModel";
 import { TRAINING } from "./storeModels";
 import { shiftDay } from "./daystamp";
@@ -359,7 +359,7 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
         "(folate, iodine, B12, A, E, K as % of full), glycogen (liver and muscle %, muscle in grams with what workouts took and carbs put back over the last 4 days (muscle is unmeasured, so speak of it as full / ready / drawn down / low) and the blood ketones that liver predicts; their meter readings correct it, a ketone strip " +
         "moves the liver, the glucose strip taken with it says how far to trust it, and past ketone readings fit how fast their own liver empties; when the liver " +
         "drops under 30% with no more carbs), training load (acute and chronic load (each workout counted by Garmin's training load, energy as a fallback) their ratio, the last 4 weeks' load focus (low aerobic / high aerobic / anaerobic, with Garmin's targets when synced) and Garmin's own training status, readiness and HRV status when synced) and sleep debt (hours). " +
-        "charts_on_their_screen is what the Calories, Digesting, Protein and Cardio charts show them: a protein or cardio goal drawn as a level that drains and is filled by what they log, calories as a running balance against the target, food as it clears the stomach. Use it to follow what they mean when they mention a chart, not as a finding about them. " +
+        "charts_on_their_screen is what the Calories, Protein and Cardio charts show them: a protein or cardio goal drawn as a level that drains and is filled by what they log, calories as a running balance against the target. Use it to follow what they mean when they mention a chart, not as a finding about them. " +
         "Estimates from average kinetics: say so when it matters.",
       parameters: {
         type: "object",
@@ -1299,7 +1299,7 @@ export async function executeAssistantTool(
     const atMs = raw ? parseLocalMoment(raw) : Date.now();
     if (atMs == null) throw new Error('at must be "YYYY-MM-DD HH:MM" or "HH:MM"');
     const { snap: b, intake, profile } = await loadBodySnapshot(new Date(atMs));
-    const ahead = eveningAhead(intake, profile, b.at);
+    const cup = lastCupTonight(intake, profile, b.at);
     const week = b.calories;
     const stamp = (ms: number | null) => (ms == null ? "not within 48 h" : localStamp(ms));
     return JSON.stringify({
@@ -1308,7 +1308,7 @@ export async function executeAssistantTool(
         mg_in_body: round(b.caffeine.now, 0),
         [`under_${CAFFEINE_SLEEP_MG}mg_at`]: stamp(b.caffeine.belowSleepAt),
         half_life_h: b.profile.caffeineHalfLifeH,
-        last_usual_cup_by: ahead ? (ahead.cup.at == null ? "too late already" : localStamp(ahead.cup.at)) : undefined,
+        last_usual_cup_by: cup ? (cup.at == null ? "too late already" : localStamp(cup.at)) : undefined,
         doses_last_8h: b.caffeine.doses.map((d) => `${localStamp(d.at).slice(11)} ${round(d.amount, 0)} mg`),
       }),
       alcohol: compact({
@@ -1443,11 +1443,6 @@ export async function executeAssistantTool(
           : b.profile.calorieTarget == null
             ? "no calorie target set, so no chart"
             : "no chart: today is marked as incomplete tracking",
-        digesting: compact({
-          kcal: round(b.digestion.now, 0),
-          clear_at: b.digestion.clearAt > b.at ? localStamp(b.digestion.clearAt) : "already clear",
-          last_usual_meal_by: ahead ? (ahead.meal.at == null ? "too late already" : localStamp(ahead.meal.at)) : undefined,
-        }),
         protein: { g: round(b.protein.now, 0), baseline_g: round(b.protein.goal, 0) },
         cardio: { min: round(b.cardio.now, 0), baseline_min: round(b.cardio.goal, 0) },
       },
