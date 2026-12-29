@@ -7,8 +7,7 @@
  * closed ("I logged everything"), while one over what was burned is taken out
  * either way: forgetting to log never earns anything.
  *
- * The daily account asks the other question, against the daily target, over
- * the last week by the same rule. The scale is the check on it all.
+ * The scale is the check on it all.
  */
 import {
   getSetting,
@@ -22,7 +21,7 @@ import {
 } from "./db";
 import { DAY_MS, loadIntake } from "./body";
 import { startOf } from "./calorieWeek";
-import type { BodyProfile, GoalStore } from "./body";
+import type { GoalStore } from "./body";
 import { shiftDay } from "./daystamp";
 import { garminDetailsForWorkouts } from "./garminDb";
 import type { GarminWorkoutDetail } from "./garminDb";
@@ -37,8 +36,6 @@ export const KCAL_PER_KG = 7700;
 export const MAX_DAY_SAVING = 1000;
 export const STRENGTH_WEEKLY_SESSIONS = 2;
 export const STEPS_DAILY = 8000;
-/** Days in the daily account. */
-export const ACCOUNT_DAYS = 7;
 /** Days the weight is averaged over: water moves it by a kilo or more. */
 const WEIGHT_WINDOW_DAYS = 7;
 /** Days shown, and counted from at the least, in the strength and steps stores. */
@@ -52,33 +49,26 @@ export interface SavingsDay {
   closed: boolean;
   /** What the day did to the savings, kcal; negative = taken out. */
   saved: number;
-  /** What it did to the daily account, kcal; negative = banked. */
-  account: number;
 }
 
 export interface DayFigures {
   day: string;
   eaten: number;
   burned: number | null;
-  /** Burned in workouts, which the daily target makes room for. */
-  exercise: number;
   closed: boolean;
 }
 
 // Spec: SAV-2
 // Spec: SAV-3
 // Spec: SAV-4
-// Spec: SAV-6
-export function settle(d: DayFigures, target: number | null): SavingsDay {
+export function settle(d: DayFigures): SavingsDay {
   const saving = d.burned == null ? 0 : d.burned - d.eaten;
-  const over = target == null ? 0 : d.eaten - d.exercise - target;
   return {
     day: d.day,
     eaten: d.eaten,
     burned: d.burned,
     closed: d.closed,
     saved: d.closed ? Math.min(MAX_DAY_SAVING, saving) : Math.min(0, saving),
-    account: d.closed ? over : Math.max(0, over),
   };
 }
 
@@ -124,6 +114,13 @@ function weekStore(doses: { at: number; amount: number }[], goal: number, now: n
   return { goal, now: series[series.length - 1] ?? goal, series };
 }
 
+// Spec: SAV-10
+export function closedInARow(days: { closed: boolean }[], todayClosed: boolean): number {
+  let n = 0;
+  for (let i = days.length - 1; days[i]?.closed; i--) n++;
+  return n + (todayClosed ? 1 : 0);
+}
+
 export interface Savings {
   plan: SavingsPlan;
   goalKcal: number;
@@ -134,8 +131,8 @@ export interface Savings {
   /** Kilos so far, a point a day from the start: by the savings, and by the scale. */
   savedKg: number[];
   scaleKg: (number | null)[];
-  /** The last week against the daily target, kcal; null = no target set. */
-  account: number | null;
+  /** Days closed in a row, up to yesterday, or today once it's closed. */
+  streak: number;
 }
 
 export interface MovementStores {
@@ -198,8 +195,18 @@ export async function isDayClosed(day: string): Promise<boolean | null> {
   return plan.closed.includes(day) && !(await isDayIncomplete(day));
 }
 
+/**
+ * What the savings were when this device last showed them, so the page can
+ * show what came in since; then remembers `saved` as seen. 0 the first time.
+ */
+export async function takeSeen(saved: number): Promise<number> {
+  const seen = Number((await getSetting(SETTING_KEYS.savingsSeen)) ?? 0);
+  await setSetting(SETTING_KEYS.savingsSeen, String(Math.round(saved)));
+  return Number.isFinite(seen) ? seen : 0;
+}
+
 /** Null until a goal is set. */
-export async function loadSavings(profile: BodyProfile, now: number): Promise<Savings | null> {
+export async function loadSavings(now: number): Promise<Savings | null> {
   const plan = await getSavingsPlan();
   if (!plan) return null;
   const today = todayStr(new Date(now));
@@ -211,8 +218,6 @@ export async function loadSavings(profile: BodyProfile, now: number): Promise<Sa
   ]);
   const eaten = new Map<string, number>();
   for (const e of intake.calories) eaten.set(e.day, (eaten.get(e.day) ?? 0) + e.kcal);
-  const exercise = new Map<string, number>();
-  for (const e of intake.burned) exercise.set(e.day, (exercise.get(e.day) ?? 0) + e.kcal);
   const burned = new Map(metrics.map((m) => [m.day, m.calories_total]));
   const weights = new Map(metrics.flatMap((m) => (m.weight_kg != null ? [[m.day, m.weight_kg] as const] : [])));
   const marked = new Set(plan.closed);
@@ -221,10 +226,7 @@ export async function loadSavings(profile: BodyProfile, now: number): Promise<Sa
   const days: SavingsDay[] = [];
   for (let d = plan.startDay; d < today; d = shiftDay(d, 1)) {
     days.push(
-      settle(
-        { day: d, eaten: eaten.get(d) ?? 0, burned: burned.get(d) ?? null, exercise: exercise.get(d) ?? 0, closed: isClosed(d) },
-        profile.calorieTarget,
-      ),
+      settle({ day: d, eaten: eaten.get(d) ?? 0, burned: burned.get(d) ?? null, closed: isClosed(d) }),
     );
   }
   let sum = 0;
@@ -236,6 +238,6 @@ export async function loadSavings(profile: BodyProfile, now: number): Promise<Sa
     days,
     savedKg,
     scaleKg: scaleLost(weights, plan.startDay, [...days.map((d) => d.day), today]),
-    account: profile.calorieTarget == null ? null : days.slice(-ACCOUNT_DAYS).reduce((a, d) => a + d.account, 0),
+    streak: closedInARow(days, isClosed(today)),
   };
 }

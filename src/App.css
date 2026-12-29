@@ -3303,10 +3303,6 @@ textarea.manual-editor {
 
 /* Savings ------------------------------------------------------------------ */
 
-.savings-tank {
-  margin-top: 12px;
-}
-
 .savings-pair {
   display: flex;
   margin-top: 12px;
@@ -3334,36 +3330,257 @@ textarea.manual-editor {
   height: 90px;
 }
 
-.account-bars {
+.savings-chart .store-spark {
+  animation: savings-draw 1.4s ease-out both;
+}
+
+@keyframes savings-draw {
+  from { clip-path: inset(-10px 100% -10px 0); }
+  to { clip-path: inset(-10px 0 -10px 0); }
+}
+
+.jar-row {
   display: flex;
-  gap: 6px;
-  margin-top: 8px;
-  text-align: center;
-  font-size: 10.5px;
-  color: var(--faint);
+  align-items: center;
+  gap: 18px;
+  margin-top: 10px;
 }
 
-.account-bars > div {
-  flex: 1;
-  min-width: 0;
+.jar {
+  position: relative;
+  flex: 0 0 170px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
 }
 
-.account-bars b {
+.jar svg {
   display: block;
-  font-weight: 600;
+  width: 100%;
+  overflow: visible;
+}
+
+.jar-glass {
+  fill: color-mix(in srgb, var(--text) 4%, transparent);
+  stroke: color-mix(in srgb, var(--text) 45%, transparent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.jar-shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0.22;
+}
+
+.coin-falls {
+  animation: coin-fall 0.7s both;
+}
+
+@keyframes coin-fall {
+  0% { opacity: 0; transform: translateY(-230px); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  25% { opacity: 1; }
+  60% { transform: translateY(0); animation-timing-function: ease-out; }
+  76% { transform: translateY(-13px); animation-timing-function: ease-in; }
+  90% { transform: translateY(0); animation-timing-function: ease-out; }
+  95% { transform: translateY(-3px); }
+  100% { transform: translateY(0); }
+}
+
+.jar-shaken {
+  animation: jar-shake 0.5s;
+  transform-origin: 50% 100%;
+}
+
+.jar-shaken .coin {
+  animation: coin-hop 0.55s ease-in-out;
+}
+
+@keyframes jar-shake {
+  20% { transform: rotate(-5deg); }
+  45% { transform: rotate(4.5deg); }
+  70% { transform: rotate(-2.5deg); }
+}
+
+@keyframes coin-hop {
+  45% { transform: translateY(var(--hop)); }
+}
+
+.jar-gain {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34%;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  color: var(--accent);
+  text-shadow: 0 0 10px var(--card), 0 0 4px var(--card);
+  pointer-events: none;
+  animation: jar-gain 2.6s ease-out both;
+}
+
+@keyframes jar-gain {
+  0% { opacity: 0; transform: translateY(24px) scale(0.6); }
+  18% { opacity: 1; transform: translateY(0) scale(1.15); }
+  28% { transform: scale(1); }
+  70% { opacity: 1; transform: translateY(-8px); }
+  100% { opacity: 0; transform: translateY(-56px); }
+}
+
+.confetti {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.confetti i {
+  position: absolute;
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti 1.9s cubic-bezier(0.15, 0.7, 0.4, 1);
+}
+
+@keyframes confetti {
+  0% { opacity: 1; transform: none; }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 110px)) rotate(var(--turn)); }
+}
+
+.jar-side > div + div {
+  margin-top: 20px;
+}
+
+.jar-side b,
+.jar-side span {
+  display: block;
+}
+
+.jar-side b {
+  font-family: var(--font-serif);
+  font-size: 26px;
   font-variant-numeric: tabular-nums;
 }
 
-.account-plot {
-  position: relative;
-  height: 90px;
-  margin: 0 -3px 6px;
-  background: linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat;
+.jar-side span {
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
-.account-plot i {
+.flame {
+  display: inline-block;
+  font-style: normal;
+  transform-origin: 50% 90%;
+}
+
+.flame-on .flame {
+  animation: flame 1.3s ease-in-out infinite alternate;
+}
+
+.flame-off .flame {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+@keyframes flame {
+  0% { transform: scale(1) rotate(-3deg); }
+  50% { transform: scale(1.1, 1.18) rotate(2deg); }
+  100% { transform: scale(1.03, 0.96) rotate(-2deg); }
+}
+
+.kilos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 4px;
+}
+
+.kilo {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  background: conic-gradient(#f0c04a var(--share), color-mix(in srgb, var(--text) 12%, transparent) 0);
+}
+
+.kilo span {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.kilo-won,
+.kilo-won span {
+  color: #5c3c05;
+  background: radial-gradient(circle at 35% 30%, #ffe9a3, #f0c04a 55%, #c98a1e);
+}
+
+.kilo-new {
+  animation: kilo-won 1s 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+@keyframes kilo-won {
+  from { transform: scale(0) rotate(-270deg); }
+  to { transform: none; }
+}
+
+/* A sheen runs along the stores; one that's kept up glows. */
+.move .tank-fill {
+  position: relative;
+  overflow: hidden;
+}
+
+.move .tank-fill::after {
+  content: "";
   position: absolute;
-  left: 25%;
-  right: 25%;
-  border-radius: 3px;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 45%) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: sheen 3.2s 1.2s ease-in-out infinite;
+}
+
+@keyframes sheen {
+  45%, 100% { transform: translateX(100%); }
+}
+
+.move-lit .level-card {
+  animation: move-glow 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes move-glow {
+  from { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
+  to { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 28%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin,
+  .jar-shaken,
+  .jar-shaken .coin,
+  .flame-on .flame,
+  .kilo-new,
+  .move .tank-fill::after,
+  .move-lit .level-card,
+  .savings-chart .store-spark {
+    animation: none;
+  }
+  .confetti,
+  .jar-gain {
+    display: none;
+  }
 }

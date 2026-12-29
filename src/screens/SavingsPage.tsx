@@ -1,17 +1,17 @@
 /**
  * The weight to lose as a savings account: what's saved so far next to what
- * the scale says, the last week against the daily target, and the stores
- * moving fills. Days are closed in the Diary. The rules are in lib/savings.ts.
+ * the scale says, and the stores moving
+ * fills. Days are closed in the Diary. The rules are in lib/savings.ts.
  */
 import { useCallback, useEffect, useState } from "react";
 import { MultiSpark, StoreBar, dayLabel } from "../components/BodyCharts";
 import { CardioCard, Head } from "./BodyStores";
 import { loadBodySnapshot } from "../lib/body";
-import type { BodySnapshot } from "../lib/body";
+import type { BodySnapshot, GoalStore } from "../lib/body";
 import { todayStr } from "../lib/db";
+import CoinJar, { COIN_KCAL, KiloCoins } from "../components/CoinJar";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 import {
-  ACCOUNT_DAYS,
   KCAL_PER_KG,
   MAX_DAY_SAVING,
   STEPS_DAILY,
@@ -20,6 +20,7 @@ import {
   loadMovement,
   loadSavings,
   setSavingsGoal,
+  takeSeen,
 } from "../lib/savings";
 import type { FilledStore, MovementStores, Savings } from "../lib/savings";
 import { GOAL_STORE_ROOM } from "../lib/storeModels";
@@ -27,6 +28,26 @@ import { GOAL_STORE_ROOM } from "../lib/storeModels";
 const int = (v: number) => Math.round(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
 const round10 = (v: number) => Math.round(v / 10) * 10;
 const kg = (v: number) => `${v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
+
+/** A store at its baseline or over lights up. */
+const lit = (g: GoalStore) => (g.now >= g.goal ? "move move-lit" : "move");
+
+/** Counts from one value to the next as the coins fall. */
+function useCountUp(from: number, to: number): number {
+  const [v, setV] = useState(from);
+  useEffect(() => {
+    const start = performance.now();
+    let id = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - start) / 1500));
+      setV(from + (to - from) * (1 - (1 - p) ** 3));
+      if (p < 1) id = requestAnimationFrame(step);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [from, to]);
+  return v;
+}
 
 function GoalForm({ savings, onDone }: { savings: Savings | null; onDone: () => void }) {
   const today = todayStr();
@@ -62,7 +83,10 @@ function GoalForm({ savings, onDone }: { savings: Savings | null; onDone: () => 
 
 // Spec: SAV-1
 // Spec: SAV-5
-function SavingsCard({ s }: { s: Savings }) {
+function SavingsCard({ s, from }: { s: Savings; from: number }) {
+  const counted = useCountUp(from, s.saved);
+  const toNext = KCAL_PER_KG - (Math.max(0, s.saved) % KCAL_PER_KG);
+  const done = s.saved >= s.goalKcal;
   const saved = s.saved / KCAL_PER_KG;
   const scale = s.scaleKg[s.scaleKg.length - 1] ?? null;
   // The scale's line starts at its first week's average, and holds over days without a weight.
@@ -72,7 +96,7 @@ function SavingsCard({ s }: { s: Savings }) {
     <div className="card level-card">
       <Head
         title="🐷 Savings"
-        value={int(round10(s.saved))}
+        value={int(round10(counted))}
         unit={` of ${int(s.goalKcal)}`}
         info={
           <>
@@ -88,6 +112,10 @@ function SavingsCard({ s }: { s: Savings }) {
               you burned, that&apos;s taken out either way.
             </p>
             <p>
+              Each coin is {COIN_KCAL} kcal and a full jar is a kilo. New coins fall in
+              when you come back after closing a day.
+            </p>
+            <p>
               The scale is the check: a week&apos;s average now against the week
               you started. If it stays behind the savings, some food isn&apos;t
               logged or the watch counts too much. Water alone can move it a kilo.
@@ -95,11 +123,23 @@ function SavingsCard({ s }: { s: Savings }) {
           </>
         }
       />
-      <div className="tank-wrap savings-tank" style={{ "--level": "var(--accent)" }}>
-        <div className="tank">
-          <div className="tank-fill" style={{ width: `${Math.min(1, Math.max(0, s.saved / s.goalKcal)) * 100}%` }} />
+      <div className="jar-row">
+        <CoinJar key={s.saved} from={from} to={s.saved} />
+        <div className="jar-side">
+          <div>
+            <b>{done ? "🎉" : int(round10(toNext))}</b>
+            <span>{done ? "goal reached" : "to the next kilo"}</span>
+          </div>
+          {/* Spec: SAV-10 */}
+          <div className={s.streak > 0 ? "flame-on" : "flame-off"}>
+            <b>
+              <i className="flame">🔥</i> {s.streak}
+            </b>
+            <span>{s.streak === 1 ? "day closed" : "days closed in a row"}</span>
+          </div>
         </div>
       </div>
+      <KiloCoins from={from} to={s.saved} kg={s.plan.kg} />
       <div className="savings-pair">
         <div>
           <b style={{ color: "var(--accent)" }}>{kg(saved)}</b>
@@ -130,59 +170,11 @@ function SavingsCard({ s }: { s: Savings }) {
   );
 }
 
-// Spec: SAV-6
-function AccountCard({ s }: { s: Savings }) {
-  if (s.account == null || s.days.length === 0) return null;
-  const v = round10(s.account);
-  const days = s.days.slice(-ACCOUNT_DAYS);
-  const peak = Math.max(300, ...days.map((d) => Math.abs(d.account)));
-  return (
-    <div className="card level-card">
-      <Head
-        title="🍽️ This week"
-        value={<span style={{ color: v === 0 ? "var(--text)" : v < 0 ? "var(--accent)" : "var(--warn)" }}>{int(Math.abs(v))}</span>}
-        unit={v === 0 ? " kcal" : v < 0 ? " banked" : " over"}
-        info={
-          <>
-            <p>
-              Your last {ACCOUNT_DAYS} finished days against your daily target, with
-              exercise taken off. Down is banked, up is over.
-            </p>
-            <p>
-              A dash is a day that isn&apos;t closed: it banks nothing. A day over
-              target counts, closed or not.
-            </p>
-          </>
-        }
-      />
-      <div className="account-bars">
-        {days.map((d) => {
-          const r = round10(d.account);
-          const color = r < 0 ? "var(--accent)" : "var(--warn)";
-          const size = `${(Math.abs(d.account) / peak) * 50}%`;
-          return (
-            <div key={d.day}>
-              <div className="account-plot">
-                {r !== 0 && (
-                  <i style={{ background: color, height: size, ...(r < 0 ? { top: "50%" } : { bottom: "50%" }) }} />
-                )}
-              </div>
-              <span>{dayLabel(d.day).split(" ")[0]}</span>
-              <b style={r === 0 ? undefined : { color }}>
-                {r === 0 ? (d.closed ? "0" : "–") : `${r < 0 ? "−" : "+"}${int(Math.abs(r))}`}
-              </b>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 // Spec: SAV-7
 function MoveCard({ title, store, color, unit, text }: { title: string; store: FilledStore; color: string; unit: string; text: string }) {
   const say = (v: number) => (store.goal < 10 ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) : int(v));
   return (
+    <div className={lit(store)}>
     <div className="card level-card">
       <Head
         title={title}
@@ -209,20 +201,22 @@ function MoveCard({ title, store, color, unit, text }: { title: string; store: F
         read={(v) => `${say(v)} ${unit}`}
       />
     </div>
+    </div>
   );
 }
 
 export default function SavingsPage() {
-  const [data, setData] = useState<{ snap: BodySnapshot; savings: Savings | null; move: MovementStores } | null>(null);
+  const [data, setData] = useState<{ snap: BodySnapshot; savings: Savings | null; from: number; move: MovementStores } | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     const now = Date.now();
     try {
-      const { snap, profile } = await loadBodySnapshot(new Date(now));
-      const [savings, move] = await Promise.all([loadSavings(profile, now), loadMovement(now)]);
-      setData({ snap, savings, move });
+      const [{ snap }, savings, move] = await Promise.all([loadBodySnapshot(new Date(now)), loadSavings(now), loadMovement(now)]);
+      const seen = savings ? await takeSeen(savings.saved) : 0;
+      // Nothing new in the savings: leave the coins that are falling alone.
+      setData((old) => ({ snap, savings, move, from: old?.savings?.saved === savings?.saved ? (old?.from ?? seen) : seen }));
       setFailed(false);
     } catch (e) {
       console.warn("Savings failed to load", e);
@@ -253,12 +247,13 @@ export default function SavingsPage() {
             <GoalForm savings={s} onDone={() => setEditing(false)} />
           ) : (
             <>
-              <SavingsCard s={s} />
-              <AccountCard s={s} />
+              <SavingsCard s={s} from={data.from} />
             </>
           )}
           <div className="section-title">Moving</div>
-          <CardioCard snap={data.snap} />
+          <div className={lit(data.snap.cardio)}>
+            <CardioCard snap={data.snap} />
+          </div>
           <MoveCard
             title="🏋️ Strength"
             store={data.move.strength}

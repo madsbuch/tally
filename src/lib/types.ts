@@ -603,6 +603,8 @@ export const SETTING_KEYS = {
   glucoseUnit: "glucose_unit",
   /** JSON blob: the weight to lose, since when, and the days closed (see lib/savings.ts). */
   savingsPlan: "savings_plan",
+  /** The savings as last shown on this device, kcal: what's new since falls into the jar. */
+  savingsSeen: "savings_seen_kcal",
 } as const;
 
 // Spec: tandem.SYN-15
@@ -627,6 +629,7 @@ export const DEVICE_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.garminWellnessThrough,
   SETTING_KEYS.garminWellnessBackTo,
   SETTING_KEYS.garminPausedUntil,
+  SETTING_KEYS.savingsSeen,
 ]);
 
 export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";

@@ -1302,7 +1302,7 @@ export async function executeAssistantTool(
     const { snap: b, intake, profile } = await loadBodySnapshot(new Date(atMs));
     const cup = lastCupTonight(intake, profile, b.at);
     const week = b.calories;
-    const savings = await loadSavings(profile, b.at);
+    const savings = await loadSavings(b.at);
     const stamp = (ms: number | null) => (ms == null ? "not within 48 h" : localStamp(ms));
     return JSON.stringify({
       at: localStamp(b.at),

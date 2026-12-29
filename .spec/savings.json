@@ -12,7 +12,7 @@
         "#SAV-1",
         "#SAV-2",
         "#SAV-5",
-        "#SAV-6"
+        "#SAV-9"
       ]
     },
     {
@@ -22,7 +22,8 @@
       "soThat": "tracking pays and one missed day doesn't spoil it",
       "requirements": [
         "#SAV-3",
-        "#SAV-4"
+        "#SAV-4",
+        "#SAV-10"
       ]
     },
     {
@@ -58,7 +59,11 @@
     },
     {
       "id": "SAV-6",
-      "text": "The Savings page shows the last 7 finished days since the start against the daily target, with exercise taken off, as banked or over. A day under the target counts only when closed; a day over it always counts."
+      "text": "The Savings page shows the last 7 finished days since the start against the daily target, with exercise taken off, as banked or over. A day under the target counts only when closed; a day over it always counts.",
+      "deprecation": {
+        "reason": "The user didn't want the week shown on this screen.",
+        "date": "2026-12-29"
+      }
     },
     {
       "id": "SAV-7",
@@ -70,6 +75,14 @@
       "related": [
         "body#BODY-28"
       ]
+    },
+    {
+      "id": "SAV-9",
+      "text": "The kilo being saved for is a jar of coins, `savings.coin` a coin, and the kilos of the goal are won one by one. What was saved since the device last showed the page falls into the jar, and filling a kilo is celebrated. The animations follow the device's reduced motion setting."
+    },
+    {
+      "id": "SAV-10",
+      "text": "The page shows how many days were closed in a row, up to yesterday, or today once it is closed. An open day starts the count over and takes nothing from the savings."
     }
   ],
   "values": [
@@ -96,6 +109,12 @@
       "type": "number",
       "value": 8000,
       "unit": "steps a day"
+    },
+    {
+      "id": "savings.coin",
+      "type": "number",
+      "value": 100,
+      "unit": "kcal"
     }
   ]
 }
