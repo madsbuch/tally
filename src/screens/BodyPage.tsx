@@ -264,6 +264,11 @@ export default function BodyPage() {
               <div className="level-value">
                 {(alcoholG / GRAMS_PER_DRINK).toFixed(1)}
                 <span className="level-unit"> drinks</span>
+                {snap.alcohol.now >= 0.1 && (
+                  <div className="level-sub">
+                    {Math.round(snap.alcohol.now)} g · ~{snap.alcohol.promille.toFixed(2)} ‰
+                  </div>
+                )}
               </div>
             </div>
             <More shape="steady" rate={<>{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour</>}>
@@ -274,13 +279,11 @@ export default function BodyPage() {
               </Forecast>
             )}
             </More>
-            <div className="muted small level-caption">
-              {snap.alcohol.now < 0.1 && snap.alcohol.doses.length === 0
-                ? "None in your body."
-                : snap.alcohol.now < 0.1
-                  ? "Cleared."
-                  : `${Math.round(snap.alcohol.now)} g · ~${snap.alcohol.promille.toFixed(2)} ‰`}
-            </div>
+            {snap.alcohol.now < 0.1 && (
+              <div className="muted small level-caption">
+                {snap.alcohol.doses.length === 0 ? "None in your body." : "Cleared."}
+              </div>
+            )}
             {(snap.alcohol.doses.length > 0 || snap.alcohol.now >= 0.1) && (
               <LevelCurve
                 level={snap.alcohol}
@@ -402,7 +405,7 @@ export default function BodyPage() {
                 <span className="level-unit"> nmol/L</span>
               </div>
             </div>
-            <More shape="toward" rate={<>Halves every {VITAMIN_D.halfLifeDays} days, toward the season</>}>
+            <More shape="toward" rate={<>Halves every {VITAMIN_D.halfLifeDays} days</>}>
             <OptionalForecast text={vitaminDForecast(snap.vitaminD)} />
             {snap.vitaminD.avg30 >= 0.1 && (
               // Spec: BODY-31

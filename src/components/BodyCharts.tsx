@@ -130,10 +130,10 @@ export function More({ shape, rate, children }: { shape: SpendShape; rate: React
       <button type="button" className="spend-line more-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {line}
         <span className="more-chevron" aria-hidden>
-          {open ? "▾" : "▸"}
+          ▶
         </span>
       </button>
-      {open && children}
+      {open && <div className="more-panel">{children}</div>}
     </div>
   );
 }

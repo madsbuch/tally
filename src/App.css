@@ -3351,31 +3351,116 @@ textarea.manual-editor {
   justify-content: center;
 }
 
+/*
+ * A store card's head: title with how it's spent under it on the left, the
+ * reading on the right. The head and the spending line are siblings in the
+ * card, so the card is the grid; everything else spans it.
+ */
+.level-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+
+.level-card > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.level-card > .level-head {
+  display: contents;
+}
+
+.level-card > .level-head > .card-title {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.level-card > .level-head > .level-value {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+  text-align: right;
+}
+
+.level-card > .level-head + .more,
+.level-card > .level-head + .spend-line {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.level-sub {
+  margin-top: 5px;
+  font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .more {
-  margin: -3px 0 4px;
+  margin: 4px 0 8px;
+}
+
+.level-head + .spend-line {
+  margin: 4px 0 8px;
 }
 
 .more-head {
-  margin: 0 0 2px;
-  padding: 0;
-  border: none;
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev);
   font: inherit;
   font-size: 11.5px;
-  color: var(--faint);
+  color: var(--muted);
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.more-chevron {
-  font-size: 10px;
-  opacity: 0.7;
+.level-head + .spend-line {
+  padding: 3px 9px 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--muted);
 }
 
-.more .forecast-line,
-.more .pace-line,
-.more .spend-line {
-  margin: 0 0 2px;
+.more-head[aria-expanded="true"] {
+  color: var(--text);
+}
+
+.more-chevron {
+  font-size: 9px;
+  opacity: 0.6;
+  transition: transform 0.15s;
+}
+
+.more-head[aria-expanded="true"] .more-chevron {
+  transform: rotate(90deg);
+}
+
+.more-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 8px 0 0 10px;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--border);
+}
+
+.more-panel .forecast-line,
+.more-panel .pace-line,
+.more-panel .spend-line {
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
 }
 
 .store-spark polyline.spark-ahead {
