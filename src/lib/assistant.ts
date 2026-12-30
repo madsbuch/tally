@@ -1624,7 +1624,7 @@ export async function executeAssistantTool(
   if (name === "set_profile") {
     const patch: Partial<Person> = {};
     if (args["sex"] !== undefined) {
-      const sex = args["sex"];
+      const sex = typeof args["sex"] === "string" ? args["sex"].trim().toLowerCase() : args["sex"];
       if (sex !== null && !isOneOf(SEXES, sex)) throw new Error(`sex must be ${SEXES.join(" or ")}, or null to clear it`);
       patch.sex = sex;
     }

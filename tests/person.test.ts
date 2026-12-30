@@ -102,7 +102,7 @@ describe("the coach", () => {
   // Spec: COA-9
   test("sets what it is told, leaves the rest, and clears with null", async () => {
     const { executeAssistantTool } = await import("../src/lib/assistant");
-    expect(await executeAssistantTool("set_profile", { sex: "male", height_cm: 183 })).toBe(
+    expect(await executeAssistantTool("set_profile", { sex: " Male", height_cm: "183" })).toBe(
       '{"profile":{"sex":"male","height_cm":183,"age_years":null}}',
     );
     expect(await executeAssistantTool("set_profile", { age_years: 38 })).toBe(
