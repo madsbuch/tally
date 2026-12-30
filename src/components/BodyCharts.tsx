@@ -2,7 +2,7 @@
  * The Body tab's drawing kit: hourly curves, store bars, banded gauges and
  * the small pickers inside info sheets. Shared by BodyPage and BodyStores.
  */
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { STORE_SHOWN_DAYS } from "../lib/body";
 import type { HourlyLevel } from "../lib/body";
@@ -91,9 +91,6 @@ const SPEND_PATH: Record<SpendShape, string> = {
   used: "M2,2H8V6H14V10H22",
 };
 
-/** Opens the section that explains a shape (SpendGuide); null where there's none. */
-export const SpendGuideContext = createContext<((shape: SpendShape) => void) | null>(null);
-
 /** A shape, small. */
 export function SpendShapeIcon({ shape }: { shape: SpendShape }) {
   return (
@@ -104,24 +101,41 @@ export function SpendShapeIcon({ shape }: { shape: SpendShape }) {
   );
 }
 
-/**
- * Under a store's title, faint: how it's spent, as the shape and its rate.
- * Tapping it opens the explanation of that shape.
- */
+/** How a store is spent: the shape and its rate, in a line. */
 export function Spend({ shape, children }: { shape: SpendShape; children: ReactNode }) {
-  const open = useContext(SpendGuideContext);
-  const body = (
-    <>
+  return (
+    <div className="spend-line">
       <SpendShapeIcon shape={shape} />
       <span>{children}</span>
-    </>
+    </div>
   );
-  return open ? (
-    <button type="button" className="spend-line" onClick={() => open(shape)}>
-      {body}
-    </button>
-  ) : (
-    <div className="spend-line">{body}</div>
+}
+
+// Spec: BODY-29
+/**
+ * Under a store's title: only the drawing of its shape, until tapped; then
+ * what's inside (its rate and forecasts), until tapped again.
+ */
+export function More({ shape, children }: { shape: SpendShape; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const toggle = () => setOpen((o) => !o);
+  return (
+    <div
+      className="more"
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+      aria-label="How it's spent and where it's going"
+      onClick={toggle}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      }}
+    >
+      {open ? children : <SpendShapeIcon shape={shape} />}
+    </div>
   );
 }
 

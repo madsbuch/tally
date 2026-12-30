@@ -202,7 +202,16 @@
     },
     {
       "id": "BODY-6",
-      "text": "The Body tab says the latest time a usual cup of coffee can be had and still leave caffeine under `body.caffeine-sleep-line` from the usual bedtime on."
+      "version": 2,
+      "text": "When asked, the coach can say the latest time a usual cup of coffee can be had and still leave caffeine under `body.caffeine-sleep-line` from the usual bedtime on. The Body tab doesn't say it.",
+      "history": [
+        {
+          "version": 1,
+          "text": "The Body tab says the latest time a usual cup of coffee can be had and still leave caffeine under `body.caffeine-sleep-line` from the usual bedtime on.",
+          "reason": "The user didn't want the Body tab telling them when to stop drinking coffee.",
+          "date": "2026-12-30"
+        }
+      ]
     },
     {
       "id": "BODY-7",
@@ -461,13 +470,19 @@
     },
     {
       "id": "BODY-29",
-      "text": "Every card on the Body tab for something that fills and drains shows how it is spent, as its rate beside a small drawing of the shape: steady, halving, halving toward a floor, or spent only by use. The tab has one section, closed until opened, that explains each shape once with the stores spent that way and their rates; tapping a card's rate opens it at that shape.",
-      "version": 2,
+      "version": 3,
+      "text": "Every card on the Body tab for something that fills and drains shows a small drawing of how it is spent: steady, halving, halving toward a floor, or spent only by use. Tapping it shows the rate and the forecasts (`#BODY-30`, `#BODY-31`) in a line each; tapping again hides them.",
       "history": [
         {
           "version": 1,
           "text": "Every card on the Body tab for something that fills and drains says how it is spent, in words with its rate (steady at so much a day, or halving every so long), beside a small drawing of that shape.",
           "reason": "Too much text for the user, and many stores share a shape: each shape is now explained once, out of the way.",
+          "date": "2026-12-30"
+        },
+        {
+          "version": 2,
+          "text": "Every card on the Body tab for something that fills and drains shows how it is spent, as its rate beside a small drawing of the shape: steady, halving, halving toward a floor, or spent only by use. The tab has one section, closed until opened, that explains each shape once with the stores spent that way and their rates; tapping a card's rate opens it at that shape.",
+          "reason": "Still too much text: the rate and forecasts are now hidden until asked for, and the section explaining the shapes is gone.",
           "date": "2026-12-30"
         }
       ]

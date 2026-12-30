@@ -49,12 +49,10 @@ import {
   atTime,
   LevelCurve,
   SegPicker,
+  More,
   Spend,
-  SpendGuideContext,
   StoreBar,
   TONE_COLOR,
-  clock,
-  clockDay,
   dayLabel,
   useGlide,
 } from "../components/BodyCharts";
@@ -77,13 +75,9 @@ import {
   TrainingCard,
 } from "./BodyStores";
 import FastingSection from "./FastingSection";
-import SpendGuide from "../components/SpendGuide";
-import type { SpendShape } from "../components/BodyCharts";
 import NightsCard from "../components/NightsCard";
 import CalorieWeekCard from "../components/CalorieWeekCard";
 import AskCoach from "../components/AskCoach";
-import { lastCupTonight } from "../lib/bodyBedtime";
-import type { LastCup } from "../lib/bodyBedtime";
 import { nightPatterns } from "../lib/bodyNights";
 import { loadMovement } from "../lib/movement";
 import type { MovementStores } from "../lib/movement";
@@ -125,26 +119,12 @@ function vitaminDForecast(v: BodySnapshot["vitaminD"]): string | null {
 }
 
 /** When the last coffee of the day should be, in a line. */
-function lastCupCaption(c: LastCup, now: number): string {
-  const bed = `bed at ${clock(c.bedAt)}`;
-  if (c.at == null) return `No more cups before ${bed}`;
-  if (c.bedAt - c.at < 10 * 60_000) return `A cup fits any time before ${bed}`;
-  return `Last cup by ${clockDay(c.at, now)} for ${bed}`;
-}
 
 export default function BodyPage() {
   const [intake, setIntake] = useState<Intake | null>(null);
   const [profile, setProfile] = useState<BodyProfile | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [move, setMove] = useState<MovementStores | null>(null);
-  const [guideOpen, setGuideOpen] = useState(false);
-  // A card's rate opens the guide at its shape.
-  const openGuide = useCallback((shape: SpendShape) => {
-    setGuideOpen(true);
-    requestAnimationFrame(() =>
-      document.getElementById(`spend-${shape}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
-  }, []);
 
   const load = useCallback(async () => {
     const today = todayStr();
@@ -172,10 +152,6 @@ export default function BodyPage() {
     [intake, profile, now],
   );
 
-  const cup = useMemo(
-    () => (intake && profile ? lastCupTonight(intake, profile, now) : null),
-    [intake, profile, now],
-  );
   const patterns = useMemo(
     () => (intake && profile ? nightPatterns(intake, profile, Date.now()) : null),
     [intake, profile],
@@ -195,13 +171,11 @@ export default function BodyPage() {
   }
 
   return (
-    <SpendGuideContext.Provider value={openGuide}>
     <div className="page">
       <header className="page-header">
         <h1 className="page-title">Body</h1>
         <span className="page-sub">What&apos;s in you right now</span>
       </header>
-      {snap && <SpendGuide snap={snap} open={guideOpen} onToggle={() => setGuideOpen((o) => !o)} />}
 
       {!snap ? (
         <div className="empty" style={{ display: "flex", justifyContent: "center" }}>
@@ -235,11 +209,6 @@ export default function BodyPage() {
                     stops measurably costing deep sleep. &ldquo;Your nights&rdquo;,
                     under Sleep, shows whether it does for you.
                   </p>
-                  <p>
-                    The last cup is the latest your usual one can go in and still
-                    leave you under that line all night. Bedtime is the middle of
-                    when you fell asleep over the last two weeks.
-                  </p>
                 </InfoButton>
               </div>
               <div className="level-value">
@@ -247,17 +216,18 @@ export default function BodyPage() {
                 <span className="level-unit"> mg</span>
               </div>
             </div>
+            <More shape="halving">
             <Spend shape="halving">Halves every {snap.profile.caffeineHalfLifeH} h</Spend>
             {snap.caffeine.belowSleepAt == null ? (
-              <Forecast>Nothing more: over {CAFFEINE_SLEEP_MG} mg for two days</Forecast>
+              <Forecast>Left alone: over {CAFFEINE_SLEEP_MG} mg for two days</Forecast>
             ) : (
               snap.caffeine.belowSleepAt > now && (
                 <Forecast>
-                  Nothing more: under {CAFFEINE_SLEEP_MG} mg {atTime(snap.caffeine.belowSleepAt, now)}
+                  Left alone: under {CAFFEINE_SLEEP_MG} mg {atTime(snap.caffeine.belowSleepAt, now)}
                 </Forecast>
               )
             )}
-            {cup && <div className="muted small level-caption">{lastCupCaption(cup, now)}</div>}
+            </More>
             <LevelCurve
               level={snap.caffeine}
               now={now}
@@ -298,13 +268,15 @@ export default function BodyPage() {
                 <span className="level-unit"> drinks</span>
               </div>
             </div>
+            <More shape="steady">
             <Spend shape="steady">{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour</Spend>
             {snap.alcohol.now >= 0.1 && (
               <Forecast>
-                Nothing more: cleared{" "}
+                Left alone: cleared{" "}
                 {snap.alcohol.goneAt == null ? "in over two days" : atTime(snap.alcohol.goneAt, now)}
               </Forecast>
             )}
+            </More>
             <div className="muted small level-caption">
               {snap.alcohol.now < 0.1 && snap.alcohol.doses.length === 0
                 ? "None in your body."
@@ -361,6 +333,7 @@ export default function BodyPage() {
                 <span className="level-unit">% full</span>
               </div>
             </div>
+            <More shape="halving">
             <Spend shape="halving">Halves every {CREATINE.halfLifeDays} days</Spend>
             <OptionalForecast
               text={nothingMore(snap.creatine.fraction, snap.creatine.ahead, [[CREATINE_WORKING, `${WORKING_PCT}%`]])}
@@ -371,6 +344,7 @@ export default function BodyPage() {
                 At 5 g a day: over {WORKING_PCT}% in {snap.creatine.daysToWorking} days
               </div>
             )}
+            </More>
             <StoreBar
               fraction={snap.creatine.fraction}
               series={snap.creatine.series}
@@ -432,6 +406,7 @@ export default function BodyPage() {
                 <span className="level-unit"> nmol/L</span>
               </div>
             </div>
+            <More shape="toward">
             <Spend shape="toward">Halves every {VITAMIN_D.halfLifeDays} days, toward the season</Spend>
             <OptionalForecast text={vitaminDForecast(snap.vitaminD)} />
             {snap.vitaminD.avg30 >= 0.1 && (
@@ -441,6 +416,7 @@ export default function BodyPage() {
                 {shortDay(snap.vitaminD.projectedDay)}
               </div>
             )}
+            </More>
             <div className="store-status" style={{ color: TONE_COLOR[snap.vitaminD.band.tone] }}>
               {snap.vitaminD.band.label}
             </div>
@@ -486,6 +462,5 @@ export default function BodyPage() {
 
       <FastingSection />
     </div>
-    </SpendGuideContext.Provider>
   );
 }
