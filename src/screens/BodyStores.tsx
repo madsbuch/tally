@@ -412,7 +412,6 @@ export function Omega3Card({ snap }: { snap: Snap }) {
   const o = snap.omega3;
   // Spec: BODY-31
   const pace = o.avg30 >= 0.05 ? `At ${o.avg30.toFixed(2)} g a day: settles at ${o.settles.toFixed(1)}%` : null;
-  const floor = Math.max(1, OMEGA3.baselinePct + o.offset);
   const forecast = nothingMore(o.index, o.ahead, nextLine(o.index, [[OMEGA3_TARGET, `${OMEGA3_TARGET}%`], [4, "4%"]]));
   return (
     <div className="card level-card">
@@ -449,7 +448,7 @@ export function Omega3Card({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-        spend={{ shape: "toward", rate: <>Halves every {OMEGA3.halfLifeDays} days, toward {floor.toFixed(1)}%</> }}
+        spend={{ shape: "toward", rate: <>Half of what you take is gone in {OMEGA3.halfLifeDays} days</> }}
       >
         <Status label={o.band.label} tone={o.band.tone} />
         {forecast && <Forecast>{forecast}</Forecast>}
@@ -1123,7 +1122,7 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
             </p>
           </>
         }
-        spend={{ shape: "halving", rate: <>Halves every {SLEEP.halfLifeNights} nights</> }}
+        spend={{ shape: "halving", rate: <>Missed sleep counts half after {SLEEP.halfLifeNights} nights</> }}
       >
         <Status label={s.band.label} tone={s.band.tone} />
         <div className="pace-line">

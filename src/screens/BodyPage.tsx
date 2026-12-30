@@ -355,7 +355,7 @@ export default function BodyPage() {
               value={`${snap.vitaminD.test ? "" : "~"}${Math.round(snap.vitaminD.level)}`}
               unit=" nmol/L"
               tone={snap.vitaminD.band.tone}
-              spend={{ shape: "toward", rate: <>Halves every {VITAMIN_D.halfLifeDays} days</> }}
+              spend={{ shape: "toward", rate: <>Half of what you take is gone in {VITAMIN_D.halfLifeDays} days</> }}
               info={
                 <>
                   <p>
