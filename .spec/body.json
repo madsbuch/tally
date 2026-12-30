@@ -139,7 +139,8 @@
       "requirements": [
         "#BODY-29",
         "#BODY-30",
-        "#BODY-31"
+        "#BODY-31",
+        "#BODY-32"
       ]
     }
   ],
@@ -533,6 +534,10 @@
     {
       "id": "BODY-31",
       "text": "A forecast that depends on what the user does names that as a condition (\"if you keep 2 µg a day\"), and is shown only beside the one with nothing more taken in."
+    },
+    {
+      "id": "BODY-32",
+      "text": "On the Reserves card each reserve has its own drawing and figure, and tapping it shows that reserve's sentence, status and forecasts (`#BODY-29`); the card has none of its own."
     }
   ],
   "related": [

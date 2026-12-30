@@ -46,6 +46,7 @@ import {
   SegPicker,
   SpendShapeIcon,
   StoreBar,
+  StoreCourse,
   TONE_COLOR,
   clock,
   clockDay,
@@ -612,9 +613,63 @@ export function FerritinCard({ snap }: { snap: Snap }) {
   );
 }
 
+// Spec: BODY-32
+/** One reserve: its bar, and under it how it's spent, which opens on the rest about it. */
+function ReserveRow({ r }: { r: Snap["reserves"][number] }) {
+  const [open, setOpen] = useState(false);
+  const shown = Math.min(RESERVE_CAP, r.fraction);
+  const pct = (v: number) => `${Math.round(Math.min(RESERVE_CAP, v) * 100)}%`;
+  // Spec: BODY-30
+  const forecast = nothingMore(r.fraction, r.ahead, nextLine(r.fraction, [[0.9, "90%"], [0.5, "50%"]]));
+  return (
+    <div className="reserve" style={{ "--level": TONE_COLOR[r.band.tone] }}>
+      <div className="reserve-row">
+        <span className="reserve-label">
+          {r.def.glyph} {r.def.label}
+        </span>
+        <div className="tank-wrap reserve-tank">
+          <div className="tank">
+            <div className="tank-fill" style={{ width: `${(shown / RESERVE_CAP) * 100}%` }} />
+          </div>
+          <span className="tank-mark" style={{ left: `${(1 / RESERVE_CAP) * 100}%` }} />
+        </div>
+        <span className="reserve-value">{pct(r.fraction)}</span>
+      </div>
+      <button type="button" className="spend-pill" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <SpendShapeIcon shape="slowing" />
+        <span>t½ {r.def.halfLifeDays} days</span>
+        <span className="spend-chevron" aria-hidden>
+          ▶
+        </span>
+      </button>
+      {open && (
+        <div className="spend-behind">
+          <div className="spend-means">With none coming in, it halves every {r.def.halfLifeDays} days.</div>
+          <Status label={r.band.label} tone={r.band.tone} />
+          {forecast && <Forecast>{forecast}</Forecast>}
+          {r.counted30 > 0 && (
+            // Spec: BODY-31
+            <div className="pace-line">
+              At {formatAmount(r.def.key, r.counted30)} a day: settles at {pct(r.counted30 / r.def.ref)}
+            </div>
+          )}
+          {r.series.some((v) => v > 1e-6) && (
+            <StoreCourse
+              series={r.series}
+              ahead={r.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
+              threshold={1 / RESERVE_CAP}
+              scaleMax={RESERVE_CAP}
+              read={pct}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ReservesCard({ snap }: { snap: Snap }) {
   const low = snap.reserves.filter((r) => r.band.key !== "full");
-  const paces = snap.reserves.map((r) => r.def.halfLifeDays);
   return (
     <div className="card level-card">
       <Head
@@ -641,38 +696,10 @@ export function ReservesCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-        spend={{
-          halfLife: (
-            <>
-              {Math.min(...paces)}–{Math.max(...paces)} days
-            </>
-          ),
-          means: <>With none coming in, each reserve halves at its own pace.</>,
-        }}
-      >
-        {snap.reserves.map((r) => {
-          const words = crossings(r.fraction, r.ahead, nextLine(r.fraction, [[0.9, "90%"], [0.5, "50%"]]));
-          return (
-            <div key={r.def.key} className="pace-line">
-              {r.def.label}: {r.def.halfLifeDays} days{words ? ` · ${words}` : ""}
-            </div>
-          );
-        })}
-      </Head>
+      />
       <div className="reserve-rows">
         {snap.reserves.map((r) => (
-          <div key={r.def.key} className="reserve-row" style={{ "--level": TONE_COLOR[r.band.tone] }}>
-            <span className="reserve-label">
-              {r.def.glyph} {r.def.label}
-            </span>
-            <div className="tank-wrap reserve-tank">
-              <div className="tank">
-                <div className="tank-fill" style={{ width: `${(Math.min(RESERVE_CAP, r.fraction) / RESERVE_CAP) * 100}%` }} />
-              </div>
-              <span className="tank-mark" style={{ left: `${(1 / RESERVE_CAP) * 100}%` }} />
-            </div>
-            <span className="reserve-value">{Math.round(Math.min(RESERVE_CAP, r.fraction) * 100)}%</span>
-          </div>
+          <ReserveRow key={r.def.key} r={r} />
         ))}
       </div>
       {low.length > 0 && (

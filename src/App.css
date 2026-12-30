@@ -2353,6 +2353,21 @@ textarea.chat-input {
   margin-top: 0;
 }
 
+/* A reserve's own pill, under its bar, and what it opens. */
+.reserve .spend-pill {
+  display: flex;
+  width: fit-content;
+  margin: 6px 0 0;
+}
+
+.reserve .spend-behind {
+  margin: 6px 0 2px 10px;
+}
+
+.reserve .spark-plot {
+  margin-top: 6px;
+}
+
 .reserve-tank .tank {
   height: 8px;
 }

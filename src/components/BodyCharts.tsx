@@ -378,7 +378,7 @@ export function StoreBar({
   threshold,
   thresholdLabel,
   scaleMax,
-  since = `${STORE_SHOWN_DAYS} days ago`,
+  since,
   ahead = [],
   read,
 }: {
@@ -403,12 +403,6 @@ export function StoreBar({
     const id = requestAnimationFrame(() => setShown(fraction));
     return () => cancelAnimationFrame(id);
   }, [fraction]);
-  const peak = Math.max(...series, ...ahead, 0);
-  const max = scaleMax ?? Math.max(1e-9, peak);
-  const yOf = (v: number) => 30 - (v / max) * 28;
-  const spark = daySpark(series, ahead, yOf);
-  // A store that has never held anything has no history to draw, and no course ahead.
-  const drawn = peak > 1e-6;
   return (
     <div style={{ "--level": color }}>
       <div className="tank-wrap">
@@ -421,6 +415,43 @@ export function StoreBar({
           </span>
         )}
       </div>
+      <StoreCourse series={series} ahead={ahead} threshold={threshold} scaleMax={scaleMax} since={since} read={read} />
+    </div>
+  );
+}
+
+/**
+ * A store's days as a line: its history solid, the days ahead with nothing
+ * more taken in dashed, over an axis saying how far each reaches. Drawn in
+ * `--level`.
+ */
+export function StoreCourse({
+  series,
+  ahead = [],
+  threshold,
+  scaleMax,
+  since = `${STORE_SHOWN_DAYS} days ago`,
+  read,
+}: {
+  series: number[];
+  ahead?: number[];
+  /** A line across the history, as a fraction of `scaleMax`. */
+  threshold?: number | undefined;
+  /** Top of the scale; defaults to the line's own peak. */
+  scaleMax?: number | undefined;
+  /** Left end of the axis. */
+  since?: string | undefined;
+  /** A value of `series` in words: "82%". */
+  read: (v: number) => string;
+}) {
+  const peak = Math.max(...series, ...ahead, 0);
+  const max = scaleMax ?? Math.max(1e-9, peak);
+  const yOf = (v: number) => 30 - (v / max) * 28;
+  const spark = daySpark(series, ahead, yOf);
+  // A store that has never held anything has no history to draw, and no course ahead.
+  const drawn = peak > 1e-6;
+  return (
+    <>
       {drawn && (
         <div className="spark-plot">
           <svg className="store-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden>
@@ -452,7 +483,7 @@ export function StoreBar({
         </div>
       )}
       <DayAxis since={since} todayX={spark.todayX} ahead={drawn ? ahead.length : 0} />
-    </div>
+    </>
   );
 }
 
