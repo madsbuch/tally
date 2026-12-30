@@ -1877,8 +1877,6 @@ textarea.chat-input {
   align-items: baseline;
   justify-content: space-between;
   gap: 0 12px;
-  /* So what's in it can measure itself against the card's width (cqw). */
-  container-type: inline-size;
 }
 
 .level-head .card-title {
@@ -3305,23 +3303,21 @@ textarea.manual-editor {
   border: 0;
 }
 
-/* How a store is spent, and what its card says in words: small, out of the way. */
+/* What a store's card says in words: small, out of the way. */
 
-.spend-line,
 .forecast-line,
-.pace-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.pace-line,
+.spend-means {
   font-size: 11.5px;
   line-height: 1.35;
   color: var(--muted);
 }
 
-/* On its own under muscle glycogen's heading. */
-.muscle-section > .spend-line {
-  margin: -3px 0 4px;
-  color: var(--faint);
+.forecast-line,
+.pace-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .spend-shape {
@@ -3356,8 +3352,9 @@ textarea.manual-editor {
 }
 
 /*
- * A store card's head: the title with how it's spent under it, the reading
- * beside them, and across the card under both, what the spending line opens.
+ * A store card's head: the title with how it's spent under it (a shape and a
+ * figure), the reading beside them, and across the card under both, what
+ * tapping the figure opens.
  */
 .level-lead {
   flex: 1 1 0;
@@ -3384,20 +3381,13 @@ textarea.manual-editor {
   margin: 4px 0 8px;
   padding: 3px 9px 3px 7px;
   border: 1px solid var(--border);
-  border-radius: 13px;
+  border-radius: 999px;
   background: var(--bg-elev);
   font: inherit;
   font-size: 11.5px;
   line-height: 1.35;
   color: var(--muted);
-  text-align: left;
-  /* As wide as its words, running on under the reading: only at the card's
-     own width does it wrap. */
-  width: max-content;
-  max-width: 100cqw;
-}
-
-button.spend-pill {
+  white-space: nowrap;
   cursor: pointer;
 }
 

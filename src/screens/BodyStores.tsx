@@ -4,7 +4,7 @@
  * load and sleep debt, each in its own section. The numbers come from
  * lib/body.ts; the models and their sources are in lib/storeModels.ts.
  */
-import { Children, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import type { BodySnapshot } from "../lib/body";
 import {
@@ -42,7 +42,6 @@ import {
   LevelCurve,
   MultiSpark,
   SegPicker,
-  Spend,
   SpendShapeIcon,
   StoreBar,
   TONE_COLOR,
@@ -62,11 +61,10 @@ type Snap = BodySnapshot;
 
 // Spec: BODY-29
 /**
- * A store card's head: the title and, under it, how the store is spent (the
- * shape and its rate); the reading on the right. What the card says in words
- * is its children, behind the spending line: tapping the line shows them,
- * tapping again hides them. Children are the lines themselves (or nothing),
- * not components that might render nothing: with none, there's nothing to tap.
+ * A store card's head: the title and, under it, how the store is spent, as the
+ * shape and its figure alone; the reading on the right. Tapping the figure
+ * shows what it means in a sentence, then what else the card says in words
+ * (its children); tapping again hides them.
  */
 export function Head({
   title,
@@ -86,17 +84,11 @@ export function Head({
   tone?: keyof typeof TONE_COLOR | undefined;
   /** The same reading in other units, small, under it. */
   under?: ReactNode;
-  spend?: { shape: SpendShape; rate: ReactNode } | undefined;
+  /** The figure beside the shape ("t½ 15 days"), and the sentence that says what it means. */
+  spend?: { shape: SpendShape; figure: ReactNode; means: ReactNode } | undefined;
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const behind = Children.toArray(children);
-  const rate = spend && (
-    <>
-      <SpendShapeIcon shape={spend.shape} />
-      <span>{spend.rate}</span>
-    </>
-  );
   return (
     <div className="level-head">
       <div className="level-lead">
@@ -104,24 +96,27 @@ export function Head({
           {title}
           <InfoButton title={title.replace(/^\S+\s/, "")}>{info}</InfoButton>
         </div>
-        {rate &&
-          (behind.length > 0 ? (
-            <button type="button" className="spend-pill" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-              {rate}
-              <span className="spend-chevron" aria-hidden>
-                ▶
-              </span>
-            </button>
-          ) : (
-            <div className="spend-pill">{rate}</div>
-          ))}
+        {spend && (
+          <button type="button" className="spend-pill" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            <SpendShapeIcon shape={spend.shape} />
+            <span>{spend.figure}</span>
+            <span className="spend-chevron" aria-hidden>
+              ▶
+            </span>
+          </button>
+        )}
       </div>
       <div className="level-value" style={tone ? { color: TONE_COLOR[tone] } : undefined}>
         {value}
         <span className="level-unit">{unit}</span>
         {under && <div className="level-sub">{under}</div>}
       </div>
-      {open && behind.length > 0 && <div className="spend-behind">{behind}</div>}
+      {spend && open && (
+        <div className="spend-behind">
+          <div className="spend-means">{spend.means}</div>
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -235,7 +230,11 @@ export function ProteinCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-        spend={{ shape: "steady", rate: <>{goal} g a day</> }}
+        spend={{
+          shape: "steady",
+          figure: <>{goal} g a day</>,
+          means: <>Your goal is spent evenly, a little every hour: {goal} g a day.</>,
+        }}
       >
         {empty != null && (
           <Forecast>
@@ -295,7 +294,15 @@ export function CardioCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-        spend={{ shape: "steady", rate: <>{goal} min a week</> }}
+        spend={{
+          shape: "steady",
+          figure: <>{goal} min a week</>,
+          means: (
+            <>
+              Your goal is spent evenly: {goal} minutes a week, about {Math.round(c.goal / 7)} a day.
+            </>
+          ),
+        }}
       >
         {forecast && <Forecast>{forecast}</Forecast>}
       </Head>
@@ -339,7 +346,11 @@ export function StrengthCard({ store }: { store: FilledStore }) {
             </p>
           </>
         }
-        spend={{ shape: "steady", rate: <>{STRENGTH_WEEKLY_SESSIONS} sessions a week</> }}
+        spend={{
+          shape: "steady",
+          figure: <>{STRENGTH_WEEKLY_SESSIONS} sessions a week</>,
+          means: <>It drains evenly, by {STRENGTH_WEEKLY_SESSIONS} sessions a week.</>,
+        }}
       >
         {forecast && <Forecast>{forecast}</Forecast>}
       </Head>
@@ -385,7 +396,15 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-        spend={{ shape: "halving", rate: <>Halves every {BETA_ALANINE.halfLifeDays} days</> }}
+        spend={{
+          shape: "halving",
+          figure: <>t½ {BETA_ALANINE.halfLifeDays} days</>,
+          means: (
+            <>
+              With no more taken, the carnosine you&apos;ve built up halves every {BETA_ALANINE.halfLifeDays} days.
+            </>
+          ),
+        }}
       >
         <div className="pace-line">
           {b.lastDay == null
@@ -412,6 +431,7 @@ export function Omega3Card({ snap }: { snap: Snap }) {
   const o = snap.omega3;
   // Spec: BODY-31
   const pace = o.avg30 >= 0.05 ? `At ${o.avg30.toFixed(2)} g a day: settles at ${o.settles.toFixed(1)}%` : null;
+  const floor = Math.max(1, OMEGA3.baselinePct + o.offset);
   const forecast = nothingMore(o.index, o.ahead, nextLine(o.index, [[OMEGA3_TARGET, `${OMEGA3_TARGET}%`], [4, "4%"]]));
   return (
     <div className="card level-card">
@@ -448,7 +468,16 @@ export function Omega3Card({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-        spend={{ shape: "toward", rate: <>Half of what you take is gone in {OMEGA3.halfLifeDays} days</> }}
+        spend={{
+          shape: "toward",
+          figure: <>t½ {OMEGA3.halfLifeDays} days</>,
+          means: (
+            <>
+              Half of what you take is gone in {OMEGA3.halfLifeDays} days. With none, the index settles around{" "}
+              {floor.toFixed(1)}%.
+            </>
+          ),
+        }}
       >
         <Status label={o.band.label} tone={o.band.tone} />
         {forecast && <Forecast>{forecast}</Forecast>}
@@ -519,7 +548,16 @@ export function FerritinCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-        spend={{ shape: "steady", rate: <>{FERRITIN.lossMgPerDay} mg of iron a day</> }}
+        spend={{
+          shape: "steady",
+          figure: <>{FERRITIN.lossMgPerDay} mg of iron a day</>,
+          means: (
+            <>
+              The store loses about {FERRITIN.lossMgPerDay} mg of iron a day. Ferritin falls when you absorb less than
+              that.
+            </>
+          ),
+        }}
       >
         <Status label={f.band.label} tone={f.band.tone} />
         {forecast && <Forecast>{forecast}</Forecast>}
@@ -550,9 +588,7 @@ export function FerritinCard({ snap }: { snap: Snap }) {
 
 export function ReservesCard({ snap }: { snap: Snap }) {
   const low = snap.reserves.filter((r) => r.band.key !== "full");
-  const byPace = [...snap.reserves].sort((a, b) => a.def.halfLifeDays - b.def.halfLifeDays);
-  const fastest = byPace[0]?.def;
-  const slowest = byPace[byPace.length - 1]?.def;
+  const paces = snap.reserves.map((r) => r.def.halfLifeDays);
   return (
     <div className="card level-card">
       <Head
@@ -579,25 +615,22 @@ export function ReservesCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-        spend={
-          fastest && slowest
-            ? {
-                shape: "halving",
-                rate: (
-                  <>
-                    {fastest.label} halves in {fastest.halfLifeDays} days, {slowest.label} in {slowest.halfLifeDays}
-                  </>
-                ),
-              }
-            : undefined
-        }
+        spend={{
+          shape: "halving",
+          figure: (
+            <>
+              t½ {Math.min(...paces)}–{Math.max(...paces)} days
+            </>
+          ),
+          means: <>With none coming in, each reserve halves at its own pace.</>,
+        }}
       >
         {snap.reserves.map((r) => {
           const words = crossings(r.fraction, r.ahead, nextLine(r.fraction, [[0.9, "90%"], [0.5, "50%"]]));
           return (
-            <Spend key={r.def.key} shape="halving">
-              {r.def.label}: halves every {r.def.halfLifeDays} days{words ? ` · ${words}` : ""}
-            </Spend>
+            <div key={r.def.key} className="pace-line">
+              {r.def.label}: {r.def.halfLifeDays} days{words ? ` · ${words}` : ""}
+            </div>
           );
         })}
       </Head>
@@ -669,7 +702,16 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         value={Math.round(g.liver * 100)}
         unit="% liver"
         info={<GlycogenInfo snap={snap} />}
-        spend={{ shape: "halving", rate: <>~{GLYCOGEN.demandGPerH} g an hour, slowing</> }}
+        spend={{
+          shape: "halving",
+          figure: <>~{GLYCOGEN.demandGPerH} g an hour</>,
+          means: (
+            <>
+              Between meals the liver gives up about {GLYCOGEN.demandGPerH} g an hour, less as it empties. Muscle
+              glycogen is only spent by workouts.
+            </>
+          ),
+        }}
       >
         {forecast && <Forecast>{forecast}</Forecast>}
         {caption && <div className="pace-line">{caption}</div>}
@@ -857,7 +899,6 @@ function MuscleSection({ snap }: { snap: Snap }) {
           <span className="muted"> · {Math.round(g.muscleG)} g</span>
         </span>
       </div>
-      <Spend shape="used">Only workouts spend it</Spend>
       <div className="tank">
         <div className="tank-fill" style={{ width: `${Math.min(1, g.muscle) * 100}%` }} />
       </div>
@@ -921,6 +962,9 @@ export function TrainingCard({ snap }: { snap: Snap }) {
   const acute = fromGarmin ? (g?.acute ?? 0) : t.fatigue * TRAINING.weekly;
   const chronic = fromGarmin ? (g?.chronic ?? 0) : t.fitness * TRAINING.weekly;
   const uncounted = t.workouts28 - t.garminCounted;
+  // An average over n days that stops being fed halves in n × ln 2.
+  const chronicHalf = Math.round(TRAINING.fitnessDays * Math.LN2);
+  const acuteHalf = Math.round(TRAINING.fatigueDays * Math.LN2);
   // Spec: BODY-30
   const easingAt = t.ratio != null && t.ratio >= EASING_RATIO ? t.ratioAhead.findIndex((r) => r != null && r < EASING_RATIO) : -1;
   const easing = easingAt < 0 ? null : easingAt + 1;
@@ -971,10 +1015,14 @@ export function TrainingCard({ snap }: { snap: Snap }) {
         }
         spend={{
           shape: "halving",
-          rate: (
+          figure: (
             <>
-              Chronic halves in {Math.round(TRAINING.fitnessDays * Math.LN2)} days, acute in{" "}
-              {Math.round(TRAINING.fatigueDays * Math.LN2)}
+              t½ {chronicHalf} and {acuteHalf} days
+            </>
+          ),
+          means: (
+            <>
+              With no training, chronic load halves in {chronicHalf} days and acute load in {acuteHalf}.
             </>
           ),
         }}
@@ -1122,7 +1170,16 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
             </p>
           </>
         }
-        spend={{ shape: "halving", rate: <>Missed sleep counts half after {SLEEP.halfLifeNights} nights</> }}
+        spend={{
+          shape: "halving",
+          figure: <>t½ {SLEEP.halfLifeNights} nights</>,
+          means: (
+            <>
+              Sleep you missed counts half as much after {SLEEP.halfLifeNights} nights. A night longer than your need
+              pays it back.
+            </>
+          ),
+        }}
       >
         <Status label={s.band.label} tone={s.band.tone} />
         <div className="pace-line">

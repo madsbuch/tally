@@ -178,7 +178,15 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
         title="🍽️ Calories"
         value={week ? <span style={{ color: tone(week.now) }}>{fmt(week.now)}</span> : ""}
         unit={!week ? "" : round10(week.now) === 0 ? " kcal" : ` ${week.now > 0 ? "over" : "banked"}`}
-        spend={week && today ? { shape: "steady", rate: <>{target} kcal a day</> } : undefined}
+        spend={
+          week && today
+            ? {
+                shape: "steady",
+                figure: <>{target} kcal a day</>,
+                means: <>Your daily target comes off evenly, about {Math.round(week.burnPerHour)} kcal an hour.</>,
+              }
+            : undefined
+        }
         info={
           <>
             <p>

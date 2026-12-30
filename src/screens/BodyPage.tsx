@@ -157,6 +157,7 @@ export default function BodyPage() {
   const creatineForecast =
     snap && nothingMore(snap.creatine.fraction, snap.creatine.ahead, [[CREATINE_WORKING, `${WORKING_PCT}%`]]);
   const vitaminDAhead = snap && vitaminDForecast(snap.vitaminD);
+  const alcoholPerH = snap && Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H);
 
   async function changeSleepNeed(h: number) {
     await setSetting(SETTING_KEYS.sleepNeed, String(h));
@@ -186,7 +187,11 @@ export default function BodyPage() {
               title="☕ Caffeine"
               value={Math.round(caffeineMg)}
               unit=" mg"
-              spend={{ shape: "halving", rate: <>Halves every {snap.profile.caffeineHalfLifeH} h</> }}
+              spend={{
+                shape: "halving",
+                figure: <>t½ {snap.profile.caffeineHalfLifeH} h</>,
+                means: <>The caffeine in your body halves every {snap.profile.caffeineHalfLifeH} hours.</>,
+              }}
               info={
                 <>
                   <p>
@@ -251,7 +256,8 @@ export default function BodyPage() {
               }
               spend={{
                 shape: "steady",
-                rate: <>{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour</>,
+                figure: <>{alcoholPerH} g an hour</>,
+                means: <>Alcohol clears at a steady {alcoholPerH} g an hour at your weight, however much there is.</>,
               }}
               info={
                 <>
@@ -305,7 +311,11 @@ export default function BodyPage() {
               title="💪 Creatine"
               value={Math.round(snap.creatine.fraction * 100)}
               unit="% full"
-              spend={{ shape: "halving", rate: <>Halves every {CREATINE.halfLifeDays} days</> }}
+              spend={{
+                shape: "halving",
+                figure: <>t½ {CREATINE.halfLifeDays} days</>,
+                means: <>With no more taken, the store halves every {CREATINE.halfLifeDays} days.</>,
+              }}
               info={
                 <>
                   <p>
@@ -355,7 +365,16 @@ export default function BodyPage() {
               value={`${snap.vitaminD.test ? "" : "~"}${Math.round(snap.vitaminD.level)}`}
               unit=" nmol/L"
               tone={snap.vitaminD.band.tone}
-              spend={{ shape: "toward", rate: <>Half of what you take is gone in {VITAMIN_D.halfLifeDays} days</> }}
+              spend={{
+                shape: "toward",
+                figure: <>t½ {VITAMIN_D.halfLifeDays} days</>,
+                means: (
+                  <>
+                    Half of what you take is gone in {VITAMIN_D.halfLifeDays} days. With none, the level would sit
+                    around {Math.round(snap.vitaminD.baseline)} at this time of year.
+                  </>
+                ),
+              }}
               info={
                 <>
                   <p>

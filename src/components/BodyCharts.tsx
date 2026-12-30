@@ -81,14 +81,13 @@ function dayReading(
 }
 
 // Spec: BODY-29
-/** How a store is spent, as a shape: steady, halving to empty, halving toward a floor, or only by use. */
-export type SpendShape = "steady" | "halving" | "toward" | "used";
+/** How a store is spent, as a shape: steady, halving to empty, or halving toward a floor. */
+export type SpendShape = "steady" | "halving" | "toward";
 
 const SPEND_PATH: Record<SpendShape, string> = {
   steady: "M2,2L22,12",
   halving: "M2,1C6,9 11,12 22,12.5",
   toward: "M2,1C6,7 11,8.6 22,9",
-  used: "M2,2H8V6H14V10H22",
 };
 
 /** A shape, small. */
@@ -98,16 +97,6 @@ export function SpendShapeIcon({ shape }: { shape: SpendShape }) {
       {shape === "toward" && <line x1={2} x2={22} y1={11.5} y2={11.5} className="spend-floor" />}
       <path d={SPEND_PATH[shape]} />
     </svg>
-  );
-}
-
-/** How a store is spent: the shape and its rate, in a line. */
-export function Spend({ shape, children }: { shape: SpendShape; children: ReactNode }) {
-  return (
-    <div className="spend-line">
-      <SpendShapeIcon shape={shape} />
-      <span>{children}</span>
-    </div>
   );
 }
 
