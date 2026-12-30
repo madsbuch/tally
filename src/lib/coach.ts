@@ -48,6 +48,8 @@ import { formatStat, orderStats } from "./performance";
 import { dayOf, offsetLabel, offsetMinOf, timeOf } from "./daystamp";
 import { cardioMinutes, getCardioTarget, getDayGoal, getProteinTarget } from "./goals";
 import { getStreakInfo } from "./streak";
+import { NOBODY, loadPerson } from "./person";
+import type { Person } from "./person";
 import { DEFAULT_CARDIO_TARGET_MIN, DEFAULT_PROTEIN_TARGET_G, SETTING_KEYS } from "./types";
 import type { CoachMemory, Experiment, ExperimentTrial, LibraryDocument, Manual } from "./types";
 import { armCounts, armName, armOf, isReadyToConclude, isUnrated, nextArm, ratingMeasures } from "./experiments";
@@ -149,6 +151,8 @@ export interface CoachDigest {
     avgSteps: number | null;
   };
   weight: { latestKg: number; change7dKg: number | null; change30dKg: number | null } | null;
+  /** Sex, height and age as Settings holds them; null where not said. */
+  person: Person;
   streak: { current: number; best: number; todayLogged: boolean };
   fast: { hoursElapsed: number; goalHours: number; purpose: string | null } | null;
   /**
@@ -210,7 +214,7 @@ export async function buildCoachDigest(day = todayStr()): Promise<CoachDigest> {
   const weekStart = shiftDay(day, -6);
   const monthStart = shiftDay(day, -30);
 
-  const [entries, workouts, sleep, metrics, streak, fast, goal, proteinTarget, cardioTarget, stateLogs, readings, perfLogs, incomplete] =
+  const [entries, workouts, sleep, metrics, streak, fast, goal, proteinTarget, cardioTarget, stateLogs, readings, perfLogs, incomplete, person] =
     await Promise.all([
       listFoodEntriesForRange(weekStart, day),
       listWorkoutsForRange(weekStart, day),
@@ -225,6 +229,7 @@ export async function buildCoachDigest(day = todayStr()): Promise<CoachDigest> {
       listBloodReadingsForRange(weekStart, day).catch(() => []),
       listPerformanceLogsForRange(shiftDay(day, -89), day).catch(() => []),
       listIncompleteDays(weekStart, day).catch(() => new Set<string>()),
+      loadPerson(day).catch(() => NOBODY),
     ]);
 
   // Logs come newest first, so the first sighting of a metric is its latest.
@@ -357,6 +362,7 @@ export async function buildCoachDigest(day = todayStr()): Promise<CoachDigest> {
           change30dKg: base30 == null ? null : round(latest.kg - base30, 1),
         }
       : null,
+    person,
     streak: streak
       ? { current: streak.current, best: streak.best, todayLogged: streak.todayLogged }
       : { current: 0, best: 0, todayLogged: false },
@@ -410,6 +416,11 @@ export function renderCoachDigest(d: CoachDigest): string {
         ".",
     );
   }
+  // Spec: COA-9
+  lines.push(
+    `Sex ${d.person.sex ?? "not set"}, height ${d.person.heightCm != null ? `${d.person.heightCm} cm` : "not set"}, ` +
+      `age ${d.person.ageYears ?? "not set"}.`,
+  );
   lines.push(
     `Logging streak: ${d.streak.current} days (best ${d.streak.best}); today ${d.streak.todayLogged ? "is" : "is not"} logged yet.`,
   );
@@ -679,6 +690,8 @@ export async function buildCoachSystemPrompt(): Promise<string> {
     "When they mention something worth revisiting (a symptom, a change they're trying, a plan with a horizon) remember it WITH a follow-up. That's what makes you a coach rather than a diary: once it's due, you come back to it the next time they talk to you, without being asked.",
     "A reminder marked FOLLOW UP NOW stays that way until you close it. When you follow one up, close it out in the same turn: `forget` it if it's settled, `update_memory` with a new follow_up_in_days if it still needs watching, or with clear_follow_up if it's only worth keeping.",
     "The Body tab models what's in them from the diary: caffeine and alcohol by the hour; glycogen by the day; creatine, beta-alanine, vitamin D, omega-3, ferritin and vitamin reserves by the week; plus training load and sleep debt. `query_body_levels` reads it at any moment; `query_levels_at_sleep` lines up caffeine and alcohol at bedtime with each night's sleep, use it when sleep comes up, and to tell them when their last coffee should be.",
+    // Spec: COA-9
+    "Their sex, height and age are in Settings → You, and the note before each message says what is set. When they tell you one, set it with `set_profile`.",
     // Spec: BODY-28
     "Its Calories, Protein and Cardio charts are pictures they enjoy, not findings. `query_body_levels` gives you what those show (`charts_on_their_screen`) so you can follow when they bring one up, and explain it if they ask. Don't bring them up yourself, and don't advise, warn, praise or set amounts from them: for how they're eating and training, go by the diary and their goals.",
     "They can keep meals for reuse, saved meals, with exact numbers (often a shop's official values), which the diary logs as-is whenever they eat them again. `list_saved_meals` shows what's saved; `save_meal` keeps a diary entry when they ask; `edit_saved_meal` renames or deletes one on request.",

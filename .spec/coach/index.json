@@ -75,6 +75,10 @@
     {
       "id": "COA-8",
       "text": "The memory is shown on a page the user can read."
+    },
+    {
+      "id": "COA-9",
+      "text": "The coach can set and clear the user's sex, height and age (`#SET-3`), and every digest (`#COA-3`) says what they are set to."
     }
   ]
 }

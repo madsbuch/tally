@@ -203,6 +203,7 @@ export function placeName(path: string): string {
   if (first === "settings") {
     if (second === "sync") return "Sync";
     if (second === "costs") return "Costs";
+    if (second === "you") return "You";
     if (second === "goals") return "Goals";
     if (second === "coach") return "Coach settings";
     if (second === "health") return "Health data";

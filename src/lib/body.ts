@@ -125,6 +125,8 @@ import type {
   WorkoutBurn,
 } from "./storeModels";
 import { isOneOf } from "./guards";
+import { NOBODY, loadPerson } from "./person";
+import type { Sex } from "./person";
 import { NUTRIENT_KEYS } from "./nutrients";
 import { FORECAST_DAYS, halvingAhead, steadyAhead } from "./forecast";
 
@@ -543,6 +545,10 @@ export interface BodyProfile {
   weightKg: number;
   /** False when DEFAULT_WEIGHT_KG stands in for a weight nobody synced. */
   weightKnown: boolean;
+  /** Sex, height (cm) and age (years) from Settings; null where not said. */
+  sex: Sex | null;
+  heightCm: number | null;
+  ageYears: number | null;
   caffeineHalfLifeH: number;
   sleepNeedH: number;
   /** Daily calorie target, kcal; null = none set. */
@@ -556,8 +562,10 @@ export interface BodyProfile {
 }
 
 export async function loadProfile(): Promise<BodyProfile> {
-  const [w, half, need, goals, protein, cardio, docs] = await Promise.all([
+  const today = todayStr();
+  const [w, person, half, need, goals, protein, cardio, docs] = await Promise.all([
     getLatestWeightKg().catch(() => null),
+    loadPerson(today).catch(() => NOBODY),
     getCaffeineHalfLife().catch(() => DEFAULT_CAFFEINE_HALF_LIFE_H),
     getSleepNeed().catch(() => SLEEP.defaultNeedH),
     loadGoalSettings().catch(() => ({ base: null })),
@@ -565,10 +573,10 @@ export async function loadProfile(): Promise<BodyProfile> {
     getCardioTarget().catch(() => DEFAULT_CARDIO_TARGET_MIN),
     listDocuments().catch(() => []),
   ]);
-  const today = todayStr();
   return {
     weightKg: w ?? DEFAULT_WEIGHT_KG,
     weightKnown: w != null,
+    ...person,
     caffeineHalfLifeH: half,
     sleepNeedH: need,
     calorieTarget: goals.base,

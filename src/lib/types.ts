@@ -563,6 +563,12 @@ export const SETTING_KEYS = {
   caffeineHalfLife: "caffeine_half_life_h",
   /** Hours of sleep a night the sleep-debt card counts against (SLEEP.defaultNeedH when absent). */
   sleepNeed: "sleep_need_h",
+  /** "male" | "female"; absent = not said (see lib/person.ts). */
+  sex: "sex",
+  /** Height in whole cm; absent = not said. */
+  heightCm: "height_cm",
+  /** The day their age counts from ("YYYY-MM-DD"): the day it was set, that many years back. */
+  ageFrom: "age_from",
   zone2WeeklyTarget: "zone2_weekly_target",
   /** Cardio goal in minutes per 7 days (DEFAULT_CARDIO_TARGET_MIN when absent). */
   cardioWeeklyTarget: "cardio_weekly_target_min",

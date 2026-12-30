@@ -3,7 +3,20 @@
   "title": "Settings",
   "summary": "The Settings tab: a short list of folders, each holding the settings of one kind.",
   "order": 10,
-  "description": "Goals holds the calorie target, the usual fast's length and the keto carb limit. Coach holds what the coach is for, how it talks, what it never brings up, when it checks in, and its model. Health data holds Health Connect and Garmin. AI holds the OpenRouter key, the model that reads photos, product lookups and the cost center. Sync & backup holds the vault's devices and backups. General holds the theme, the database export and what the app is.",
+  "description": "You holds the user's sex, height and age. Goals holds the calorie target, the usual fast's length and the keto carb limit. Coach holds what the coach is for, how it talks, what it never brings up, when it checks in, and its model. Health data holds Health Connect and Garmin. AI holds the OpenRouter key, the model that reads photos, product lookups and the cost center. Sync & backup holds the vault's devices and backups. General holds the theme, the database export and what the app is.",
+  "stories": [
+    {
+      "id": "US-29",
+      "as": "someone whose body isn't the average one",
+      "want": "to tell the app my sex, height and age",
+      "soThat": "what it works out is about me",
+      "requirements": [
+        "#SET-3",
+        "#SET-4",
+        "#COA-9"
+      ]
+    }
+  ],
   "requirements": [
     {
       "id": "SET-1",
@@ -11,7 +24,24 @@
     },
     {
       "id": "SET-2",
-      "text": "The folders are, in order: Goals, Coach, Health data, AI, Sync & backup, General."
+      "text": "The folders are, in order: You, Goals, Coach, Health data, AI, Sync & backup, General.",
+      "history": [
+        {
+          "version": 1,
+          "text": "The folders are, in order: Goals, Coach, Health data, AI, Sync & backup, General.",
+          "reason": "Sex, height and age needed a folder.",
+          "date": "2026-12-30"
+        }
+      ],
+      "version": 2
+    },
+    {
+      "id": "SET-3",
+      "text": "The You folder holds the user's sex (male or female), height and age, each of which can be left unset."
+    },
+    {
+      "id": "SET-4",
+      "text": "An age, once set, goes up a year on each anniversary of the day it was set."
     }
   ]
 }

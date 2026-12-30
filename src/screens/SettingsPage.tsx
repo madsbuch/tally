@@ -12,6 +12,7 @@ const isAndroid = navigator.userAgent.includes("Android");
 
 // Spec: SET-2
 const BEFORE_SYNC: Folder[] = [
+  { path: "/settings/you", title: "You", holds: "Sex, height, age" },
   { path: "/settings/goals", title: "Goals", holds: "Calorie target, fasting, keto carb limit" },
   { path: "/settings/coach", title: "Coach", holds: "What it's for, how it talks, its model" },
   {

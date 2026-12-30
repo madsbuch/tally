@@ -25,6 +25,7 @@ export type Path =
   | `/settings/goals`
   | `/settings/health`
   | `/settings/sync`
+  | `/settings/you`
 
 export type Params = {
   '/assistant/:chatId': { chatId: string }

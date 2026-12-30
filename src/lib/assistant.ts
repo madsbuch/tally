@@ -95,7 +95,9 @@ import { ID_PREFIXES, idArg, idArgProblem } from "./ids";
 import type { IdPrefix } from "./ids";
 import { coachModel, coachReasoning } from "./coachModel";
 import type { NotedEntryKind, Nutrients } from "./types";
-import { isKeyOf } from "./guards";
+import { isKeyOf, isOneOf } from "./guards";
+import { AGE_YEARS, HEIGHT_CM, SEXES, ageOf, heightOf, savePerson } from "./person";
+import type { Person } from "./person";
 
 // ---------------------------------------------------------------------------
 // Tools
@@ -513,6 +515,30 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
           id: { type: "string", description: "The id shown in square brackets." },
         },
         required: ["id"],
+        additionalProperties: false,
+      },
+    },
+  },
+  // Spec: COA-9
+  {
+    type: "function",
+    function: {
+      name: "set_profile",
+      description:
+        "Set their sex, height or age, the ones Settings → You holds. Call it when they tell you one of them or correct one. Pass only what they said, never a guess; null clears one. The age keeps counting by itself afterwards.",
+      parameters: {
+        type: "object",
+        properties: {
+          sex: { type: ["string", "null"], description: `${SEXES.map((x) => `"${x}"`).join(" or ")}.` },
+          height_cm: {
+            type: ["number", "null"],
+            description: `Height in cm, ${HEIGHT_CM.min} to ${HEIGHT_CM.max}.`,
+          },
+          age_years: {
+            type: ["number", "null"],
+            description: `Their age today in whole years, ${AGE_YEARS.min} to ${AGE_YEARS.max}.`,
+          },
+        },
         additionalProperties: false,
       },
     },
@@ -1592,6 +1618,33 @@ export async function executeAssistantTool(
     if (!id) throw new Error(idArgProblem(args["id"], "memory"));
     await deleteCoachMemory(id);
     return JSON.stringify({ forgot: id });
+  }
+
+  // Spec: COA-9
+  if (name === "set_profile") {
+    const patch: Partial<Person> = {};
+    if (args["sex"] !== undefined) {
+      const sex = args["sex"];
+      if (sex !== null && !isOneOf(SEXES, sex)) throw new Error(`sex must be ${SEXES.join(" or ")}, or null to clear it`);
+      patch.sex = sex;
+    }
+    if (args["height_cm"] !== undefined) {
+      const cm = args["height_cm"] === null ? null : heightOf(args["height_cm"]);
+      if (args["height_cm"] !== null && cm === null) {
+        throw new Error(`height_cm must be a number from ${HEIGHT_CM.min} to ${HEIGHT_CM.max}, or null to clear it`);
+      }
+      patch.heightCm = cm;
+    }
+    if (args["age_years"] !== undefined) {
+      const years = args["age_years"] === null ? null : ageOf(args["age_years"]);
+      if (args["age_years"] !== null && years === null) {
+        throw new Error(`age_years must be a number from ${AGE_YEARS.min} to ${AGE_YEARS.max}, or null to clear it`);
+      }
+      patch.ageYears = years;
+    }
+    if (Object.keys(patch).length === 0) throw new Error("Pass at least one of sex, height_cm, age_years");
+    const now = await savePerson(patch);
+    return JSON.stringify({ profile: { sex: now.sex, height_cm: now.heightCm, age_years: now.ageYears } });
   }
 
   if (name === "read_manual") {
