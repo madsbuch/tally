@@ -55,7 +55,6 @@ import {
 import {
   BetaAlanineCard,
   CardioCard,
-  StepsCard,
   StrengthCard,
   FerritinCard,
   GlycogenCard,
@@ -76,8 +75,8 @@ import NightsCard from "../components/NightsCard";
 import CalorieWeekCard from "../components/CalorieWeekCard";
 import AskCoach from "../components/AskCoach";
 import { nightPatterns } from "../lib/bodyNights";
-import { loadMovement } from "../lib/movement";
-import type { MovementStores } from "../lib/movement";
+import { loadStrength } from "../lib/movement";
+import type { FilledStore } from "../lib/movement";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 import { shownAhead } from "../lib/forecast";
 import { STORE_SHOWN_DAYS } from "../lib/body";
@@ -119,7 +118,7 @@ export default function BodyPage() {
   const [intake, setIntake] = useState<Intake | null>(null);
   const [profile, setProfile] = useState<BodyProfile | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [move, setMove] = useState<MovementStores | null>(null);
+  const [strength, setStrength] = useState<FilledStore | null>(null);
 
   const load = useCallback(async () => {
     const today = todayStr();
@@ -128,7 +127,7 @@ export default function BodyPage() {
     setIntake(i);
     setProfile(p);
     setNow(Date.now());
-    setMove(await loadMovement(Date.now()));
+    setStrength(await loadStrength(Date.now()));
   }, []);
 
   useEffect(() => {
@@ -299,8 +298,7 @@ export default function BodyPage() {
           <div className="section-title">Stores</div>
           <ProteinCard snap={snap} />
           <CardioCard snap={snap} />
-          {move && <StrengthCard store={move.strength} />}
-          {move && <StepsCard store={move.steps} />}
+          {strength && <StrengthCard store={strength} />}
 
           <div className="card level-card">
             <Head

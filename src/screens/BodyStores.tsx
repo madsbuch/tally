@@ -29,7 +29,7 @@ import {
 } from "../lib/storeModels";
 import { must } from "../lib/must";
 import { CARDIO_MIN_AVG_HR } from "../lib/exerciseGoals";
-import { STEPS_DAILY, STORE_DAYS_SHOWN, STRENGTH_WEEKLY_SESSIONS } from "../lib/movement";
+import { STORE_DAYS_SHOWN, STRENGTH_WEEKLY_SESSIONS } from "../lib/movement";
 import type { FilledStore } from "../lib/movement";
 import { formatAmount } from "../lib/nutrients";
 import { useGo } from "../lib/navigation";
@@ -315,24 +315,8 @@ export function CardioCard({ snap }: { snap: Snap }) {
 }
 
 // Spec: SAV-7
-function MoveCard({
-  title,
-  store,
-  color,
-  unit,
-  text,
-  rate,
-}: {
-  title: string;
-  store: FilledStore;
-  color: string;
-  unit: string;
-  text: string;
-  /** How fast it's spent: "2 sessions a week". */
-  rate: string;
-}) {
-  const int = (v: number) => Math.round(v).toLocaleString();
-  const say = (v: number) => (store.goal < 10 ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) : int(v));
+export function StrengthCard({ store }: { store: FilledStore }) {
+  const say = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
   const forecast = nothingMore(store.now, store.ahead, [
     [store.goal, "baseline"],
     [1e-9, "empty"],
@@ -340,19 +324,22 @@ function MoveCard({
   return (
     <div className="card level-card">
       <Head
-        title={title}
+        title="🏋️ Strength"
         value={say(store.now)}
-        unit={` ${unit}`}
+        unit=" sessions"
         info={
           <>
-            <p>{text}</p>
+            <p>
+              Strength sessions, {STRENGTH_WEEKLY_SESSIONS} a week. Each one counts
+              the same, however long it took.
+            </p>
             <p>
               It drains by a week&apos;s goal every week, and holds up to two. The
               line is the baseline: keep up and you stay around it.
             </p>
           </>
         }
-        spend={{ shape: "steady", rate }}
+        spend={{ shape: "steady", rate: <>{STRENGTH_WEEKLY_SESSIONS} sessions a week</> }}
       >
         {forecast && <Forecast>{forecast}</Forecast>}
       </Head>
@@ -360,40 +347,14 @@ function MoveCard({
         fraction={store.now / (store.goal * GOAL_STORE_ROOM)}
         series={store.series}
         ahead={store.ahead.slice(0, shownAhead(STORE_DAYS_SHOWN))}
-        color={color}
+        color="var(--series-3)"
         threshold={1 / GOAL_STORE_ROOM}
         thresholdLabel="baseline"
         scaleMax={store.goal * GOAL_STORE_ROOM}
         since={`${STORE_DAYS_SHOWN} days ago`}
-        read={(v) => `${say(v)} ${unit}`}
+        read={(v) => `${say(v)} sessions`}
       />
     </div>
-  );
-}
-
-export function StrengthCard({ store }: { store: FilledStore }) {
-  return (
-    <MoveCard
-      title="🏋️ Strength"
-      store={store}
-      color="var(--series-3)"
-      unit="sessions"
-      text={`Strength sessions, ${STRENGTH_WEEKLY_SESSIONS} a week. Each one counts the same, however long it took.`}
-      rate={`${STRENGTH_WEEKLY_SESSIONS} sessions a week`}
-    />
-  );
-}
-
-export function StepsCard({ store }: { store: FilledStore }) {
-  return (
-    <MoveCard
-      title="👟 Steps"
-      store={store}
-      color="var(--series-1)"
-      unit="steps"
-      text={`Every step your watch counts, ${STEPS_DAILY.toLocaleString()} a day. Long walks fill it, recorded as a workout or not.`}
-      rate={`${STEPS_DAILY.toLocaleString()} steps a day`}
-    />
   );
 }
 

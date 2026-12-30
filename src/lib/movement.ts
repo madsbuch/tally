@@ -1,8 +1,8 @@
 /**
- * Strength and steps as stores, like cardio: strength filled by sessions,
- * steps by every step the watch counts. Shown next to cardio on the Body tab.
+ * Strength as a store, like cardio: filled by sessions, whatever their length.
+ * Shown next to cardio on the Body tab.
  */
-import { listHealthMetricsForRange, listWorkoutsForRange, todayStr } from "./db";
+import { listWorkoutsForRange, todayStr } from "./db";
 import { DAY_MS } from "./body";
 import { startOf } from "./calorieWeek";
 import type { GoalStore } from "./body";
@@ -13,8 +13,7 @@ import { goalStoreAt } from "./storeModels";
 import { steadyAhead } from "./forecast";
 
 export const STRENGTH_WEEKLY_SESSIONS = 2;
-export const STEPS_DAILY = 8000;
-/** Days shown, and counted from at the least, in the strength and steps stores. */
+/** Days shown, and counted from at the least, in the strength store. */
 export const STORE_DAYS_SHOWN = 28;
 
 const STRENGTH_TITLE = /strength|styrke|weight ?lifting|weights|deadlift|squat|bench press|crossfit/i;
@@ -38,19 +37,11 @@ function weekStore(doses: { at: number; amount: number }[], goal: number, now: n
   return { goal, now: level, series, ahead: steadyAhead(level, goal / 7) };
 }
 
-export interface MovementStores {
-  strength: FilledStore;
-  steps: FilledStore;
-}
-
-export async function loadMovement(now: number): Promise<MovementStores> {
+export async function loadStrength(now: number): Promise<FilledStore> {
   const today = todayStr(new Date(now));
   // Twice what's shown, so the first day shown isn't just the baseline.
   const first = shiftDay(today, -2 * STORE_DAYS_SHOWN);
-  const [workouts, metrics] = await Promise.all([
-    listWorkoutsForRange(first, today),
-    listHealthMetricsForRange(first, today),
-  ]);
+  const workouts = await listWorkoutsForRange(first, today);
   const garmin = await garminDetailsForWorkouts(workouts.map((w) => w.id)).catch(
     () => new Map<string, GarminWorkoutDetail>(),
   );
@@ -58,13 +49,5 @@ export async function loadMovement(now: number): Promise<MovementStores> {
     .filter((w) => isStrength(w, garmin.get(w.id)?.typeKey ?? null))
     .map((w) => ({ at: Date.parse(w.performed_at), amount: 1 }))
     .filter((d) => d.at <= now);
-  const steps = metrics
-    .filter((m) => m.steps != null && m.steps > 0)
-    // Only the day's total is known: it's all in by the end of the day.
-    .map((m) => ({ at: Math.min(now, startOf(m.day) + DAY_MS - 1), amount: m.steps ?? 0 }));
-  const since = startOf(first);
-  return {
-    strength: weekStore(sessions, STRENGTH_WEEKLY_SESSIONS, now, since),
-    steps: weekStore(steps, 7 * STEPS_DAILY, now, since),
-  };
+  return weekStore(sessions, STRENGTH_WEEKLY_SESSIONS, now, startOf(first));
 }

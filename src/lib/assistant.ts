@@ -77,7 +77,7 @@ import {
   localStamp,
   parseLocalMoment,
 } from "./body";
-import { loadMovement } from "./movement";
+import { loadStrength } from "./movement";
 import { lastCupTonight } from "./bodyBedtime";
 import { GRAMS_PER_DRINK } from "./bodyModel";
 import { TRAINING } from "./storeModels";
@@ -1302,7 +1302,7 @@ export async function executeAssistantTool(
     const { snap: b, intake, profile } = await loadBodySnapshot(new Date(atMs));
     const cup = lastCupTonight(intake, profile, b.at);
     const week = b.calories;
-    const move = await loadMovement(b.at);
+    const strength = await loadStrength(b.at);
     const stamp = (ms: number | null) => (ms == null ? "not within 48 h" : localStamp(ms));
     return JSON.stringify({
       at: localStamp(b.at),
@@ -1447,8 +1447,7 @@ export async function executeAssistantTool(
             : "no chart: today is marked as incomplete tracking",
         protein: { g: round(b.protein.now, 0), baseline_g: round(b.protein.goal, 0) },
         cardio: { min: round(b.cardio.now, 0), baseline_min: round(b.cardio.goal, 0) },
-        strength: { sessions: round(move.strength.now, 1), baseline_sessions: move.strength.goal },
-        steps: { steps: round(move.steps.now, 0), baseline_steps: move.steps.goal },
+        strength: { sessions: round(strength.now, 1), baseline_sessions: strength.goal },
       },
       weight_kg_used: b.profile.weightKnown ? round(b.profile.weightKg, 1) : `${b.profile.weightKg} (assumed; none synced)`,
     });
