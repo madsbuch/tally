@@ -1,6 +1,7 @@
 /**
- * The weight to lose as a savings account: what's saved so far next to what
- * the scale says, workouts to claim, and the bank. The day's bank is emptied into the jar here. The rules are in lib/savings.ts.
+ * The weight to lose as a savings account. Top to bottom: the goal and the
+ * kilo being filled (the jar), then the two ways to pay in: closing out a day
+ * (the bank) and claiming workouts. The rules are in lib/savings.ts.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -44,7 +45,15 @@ function useCountUp(from: number, to: number): number {
   return v;
 }
 
-function GoalForm({ savings, onDone }: { savings: Savings | null; onDone: () => void }) {
+function GoalForm({
+  savings,
+  onDone,
+  onCancel,
+}: {
+  savings: Savings | null;
+  onDone: () => void;
+  onCancel?: (() => void) | undefined;
+}) {
   const today = todayStr();
   const [amount, setAmount] = useState(savings ? String(savings.plan.kg) : "");
   const [start, setStart] = useState(savings?.plan.startDay ?? today);
@@ -53,6 +62,10 @@ function GoalForm({ savings, onDone }: { savings: Savings | null; onDone: () => 
   return (
     <div className="card level-card">
       <div className="card-title">🎯 Savings goal</div>
+      <p className="muted savings-intro">
+        How many kilos do you want to lose? Each one is about {int(KCAL_PER_KG)} kcal to save up: days you
+        close out and workouts you claim pay into it.
+      </p>
       <div className="input-row" style={{ marginTop: 12 }}>
         <label>
           <span className="label">Kilos to lose</span>
@@ -72,6 +85,11 @@ function GoalForm({ savings, onDone }: { savings: Savings | null; onDone: () => 
       >
         {ok ? `Save up ${int(value * KCAL_PER_KG)} kcal` : "Save up"}
       </button>
+      {onCancel && (
+        <button type="button" className="btn btn-ghost btn-block" style={{ marginTop: 8 }} onClick={onCancel}>
+          Cancel
+        </button>
+      )}
     </div>
   );
 }
@@ -121,7 +139,7 @@ function Claims({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement |
       ? {
           glyph: "⚖️",
           title: "Weigh-in",
-          text: "Ahead of the jar",
+          text: "The difference, as calories",
           kcal: s.weighIn,
           take: () => claimWeighIn(s.today.day, s.weighIn),
         }
@@ -129,28 +147,38 @@ function Claims({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement |
   // Stays while the last one's coins are in the air.
   if (!claim && flights === 0) return null;
   return (
-    <div className="bank bank-main">
-      <span ref={origin} className="bank-glyph">
-        {claim?.glyph ?? "💪"}
-        <span key={flights}>{coins}</span>
-      </span>
-      <div>
-        <b>{claim?.title ?? "All claimed"}</b>
-        <span>{claim?.text ?? "It's all in the jar"}</span>
+    <div className="card">
+      <div className="savings-step">
+        <b>{next ? "Claim your workouts" : "Claim your weigh-in"}</b>
+        <span>
+          {next
+            ? "Exercise isn't in the day's bank: each workout pays in what it burned."
+            : "The scale says you've lost more than the jar holds."}
+        </span>
       </div>
-      {claim && (
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() => {
-            setFlights((n) => n + 1);
-            fly();
-            void claim.take();
-          }}
-        >
-          Claim {int(round10(claim.kcal))}
-        </button>
-      )}
+      <div className="bank-main">
+        <span ref={origin} className="bank-glyph">
+          {claim?.glyph ?? "💪"}
+          <span key={flights}>{coins}</span>
+        </span>
+        <div>
+          <b>{claim?.title ?? "All claimed"}</b>
+          <span>{claim?.text ?? "It's all in the jar"}</span>
+        </div>
+        {claim && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setFlights((n) => n + 1);
+              fly();
+              void claim.take();
+            }}
+          >
+            +{int(round10(claim.kcal))} kcal
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -182,95 +210,154 @@ function Bank({ s, jar, onFly }: { s: Savings; jar: RefObject<HTMLDivElement | n
     land();
     setDay(all[at + by]?.day ?? day);
   };
+  const dayName = d.day === s.today.day ? "today" : dayLabel(d.day);
   return (
-    <div className="bank">
+    <div className="card">
+      <div className="savings-step">
+        <b>Close out the day</b>
+        <span>Once everything you ate is logged, the day pays into the jar.</span>
+      </div>
       <div className="bank-day">
         <button type="button" className="btn btn-ghost btn-sm" aria-label="Day before" disabled={at === 0} onClick={() => move(-1)}>
           ‹
         </button>
-        <span>{d.day === s.today.day ? "Today" : dayLabel(d.day)}</span>
+        <span>{d.day === s.today.day ? "Today" : dayName}</span>
         <button type="button" className="btn btn-ghost btn-sm" aria-label="Day after" disabled={at === all.length - 1} onClick={() => move(1)}>
           ›
         </button>
       </div>
-      <div className="bank-main">
-        <span ref={origin} className="bank-glyph">
-          🪙
-          {coins}
-        </span>
-        <div>
-          <b style={{ color: inBank < 0 ? "var(--warn)" : undefined }}>
-            {d.closed ? "Closed out" : inBank < 0 ? `${int(-inBank)} over` : `${int(inBank)} in the bank`}
-          </b>
-          <span>
-            {d.rate == null ? "Needs Garmin or a weight" : `at rest ${int(d.rate)} · ate ${int(d.eaten)}`}
-          </span>
+      {d.rate == null ? (
+        <p className="muted bank-none">
+          To know what you burn at rest, Tally needs Garmin or a weight.
+        </p>
+      ) : (
+        <div className="bank-sum">
+          <div>
+            <b>{int(d.rate)}</b>
+            <span>burned at rest</span>
+          </div>
+          <i>−</i>
+          <div>
+            <b>{int(d.eaten)}</b>
+            <span>eaten</span>
+          </div>
+          <i>=</i>
+          <div className={d.bank < 0 ? "bank-over" : undefined}>
+            <b>
+              <span ref={origin} className="bank-coin">
+                {coins}
+              </span>
+              {int(round10(Math.abs(d.bank)))}
+            </b>
+            {/* Spec: SAV-4 */}
+            <span>
+              {d.bank >= 0 ? (d.closed ? "paid in" : "in the bank") : d.closed || d.day === s.today.day ? "over" : "over, taken out"}
+            </span>
+          </div>
         </div>
-        {!d.closed && d.rate != null && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={close}>
-            Close out
+      )}
+      {d.closed ? (
+        <div className="bank-done">✓ Closed out {dayName}</div>
+      ) : (
+        d.rate != null && (
+          <button type="button" className="btn btn-primary btn-block" onClick={close}>
+            {inBank > 0 ? `Close out ${dayName} · +${int(inBank)} kcal` : `Close out ${dayName}`}
           </button>
-        )}
-      </div>
+        )
+      )}
     </div>
   );
 }
 
+const number = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
+
 // Spec: SAV-1
-function SavingsCard({ s, from }: { s: Savings; from: number }) {
-  const jar = useRef<HTMLDivElement>(null);
-  const [flown, setFlown] = useState(false);
+// Spec: SAV-9
+/** The goal, and the kilo filling up now as a jar of coins. */
+function JarCard({
+  s,
+  from,
+  jar,
+  wait,
+  onChange,
+}: {
+  s: Savings;
+  from: number;
+  jar: RefObject<HTMLDivElement | null>;
+  wait: number;
+  onChange: () => void;
+}) {
   const counted = useCountUp(from, s.saved);
-  const toNext = KCAL_PER_KG - (Math.max(0, s.saved) % KCAL_PER_KG);
   const done = s.saved >= s.goalKcal;
+  const kilos = Math.ceil(s.plan.kg);
+  const kilo = Math.min(kilos, Math.floor(Math.max(0, s.saved) / KCAL_PER_KG) + 1);
+  const toNext = KCAL_PER_KG - (Math.max(0, s.saved) % KCAL_PER_KG);
+  const share = Math.min(1, Math.max(0, s.saved / s.goalKcal));
   return (
     <div className="card level-card">
       <Head
         title="🪙 Savings"
         value={int(round10(counted))}
-        unit={` of ${int(s.goalKcal)}`}
+        unit={` of ${int(s.goalKcal)} kcal`}
         info={
           <>
             <p>
               Losing {kg(s.plan.kg)} means burning about {int(s.goalKcal)} kcal more
-              than you eat: roughly {int(KCAL_PER_KG)} for each kilo.
+              than you eat: roughly {int(KCAL_PER_KG)} for each kilo. The jar is the
+              kilo you&apos;re on; each coin is {COIN_KCAL} kcal.
             </p>
             <p>
-              The bank holds your metabolic rate, what your body burns in a day at
-              rest, less what you ate. Close out the day when everything is logged,
-              and it goes into the jar. Food you
-              log after that is taken back out.
-            </p>
-            <p>
-              Exercise isn&apos;t in the bank. You claim each workout by itself, for
-              what it burned.
+              Two things pay in. Closing out a day pays what your body burns at rest
+              less what you ate; close it once everything is logged. Food you log
+              after that is taken back out. Each workout pays what it burned, when
+              you claim it.
             </p>
             <p>
               A day left open pays in nothing, because food may be missing. If you
-              ate over your metabolic rate, the pig digs that up either way. To
+              ate more than you burn at rest, the pig digs that up either way. To
               open a day again, delete its &ldquo;Closed out&rdquo; line in the Diary.
             </p>
             <p>
               Your weight comes from Garmin or Health Connect, as a week&apos;s
               average. When you&apos;ve lost more than the jar says, you can claim the
-              difference. When you gain, or the scale lags behind, the pig digs until the jar is within{" "}
-              {kg(SCALE_SLACK_KG)} of what you&apos;ve lost. Once the scale catches up, the
-              coins come back.
-            </p>
-            <p>
-              Each coin is {COIN_KCAL} kcal and a full jar is a kilo.
+              difference. When you gain, or the scale lags behind, the pig digs until
+              the jar is within {kg(SCALE_SLACK_KG)} of what you&apos;ve lost. Once the
+              scale catches up, the coins come back.
             </p>
           </>
         }
       />
+      <div className="savings-goal">
+        <div className="savings-bar">
+          <i style={{ width: `${share * 100}%` }} />
+        </div>
+        <span>
+          Losing {number(s.plan.kg)} kg since {dayLabel(s.plan.startDay)} ·{" "}
+          <button type="button" className="link-btn" onClick={onChange}>
+            Change
+          </button>
+        </span>
+      </div>
       <div className="jar-row">
         <div ref={jar}>
-          <CoinJar key={s.saved} from={from} to={s.saved} wait={flown ? FLIGHT_MS : 0} />
+          <CoinJar key={s.saved} from={from} to={s.saved} wait={wait} />
         </div>
         <div className="jar-side">
           <div>
-            <b>{done ? "🎉" : int(round10(toNext))}</b>
-            <span>{done ? "goal reached" : "to the next kilo"}</span>
+            {done ? (
+              <>
+                <b>🎉</b>
+                <span>Goal reached</span>
+              </>
+            ) : (
+              <>
+                <span>
+                  Kilo {kilo} of {number(s.plan.kg)}
+                </span>
+                <b>{int(round10(toNext))}</b>
+                <span>kcal to fill the jar</span>
+              </>
+            )}
           </div>
           {/* Spec: SAV-10 */}
           <div className={s.streak > 0 ? "flame-on" : "flame-off"}>
@@ -286,15 +373,16 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
         <div className="bank bank-main">
           <span className="bank-glyph">🐖</span>
           <div>
-            <b>{int(round10(s.dug))} dug up</b>
-            <span>Back when the scale catches up</span>
+            <b>{int(round10(s.dug))} kcal dug up</b>
+            <span>The scale hasn&apos;t caught up with the jar. They come back when it does.</span>
           </div>
         </div>
       )}
-      <Claims s={s} jar={jar} onFly={() => setFlown(true)} />
-      <Bank s={s} jar={jar} onFly={() => setFlown(true)} />
       {s.days.length > 1 && (
         <div className="savings-chart">
+          <div className="savings-step">
+            <span>Saved so far: {kg(s.savedKg[s.savedKg.length - 1] ?? 0)}</span>
+          </div>
           <MultiSpark
             lines={[{ values: s.savedKg, color: "var(--accent)", label: "Saved" }]}
             since={dayLabel(s.plan.startDay)}
@@ -303,6 +391,19 @@ function SavingsCard({ s, from }: { s: Savings; from: number }) {
         </div>
       )}
     </div>
+  );
+}
+
+function SavingsCards({ s, from, onChange }: { s: Savings; from: number; onChange: () => void }) {
+  const jar = useRef<HTMLDivElement>(null);
+  const [flown, setFlown] = useState(false);
+  const onFly = () => setFlown(true);
+  return (
+    <>
+      <JarCard s={s} from={from} jar={jar} wait={flown ? FLIGHT_MS : 0} onChange={onChange} />
+      <Bank s={s} jar={jar} onFly={onFly} />
+      <Claims s={s} jar={jar} onFly={onFly} />
+    </>
   );
 }
 
@@ -344,16 +445,9 @@ export default function SavingsPage() {
       ) : (
         <>
           {!s || editing ? (
-            <GoalForm savings={s} onDone={() => setEditing(false)} />
+            <GoalForm savings={s} onDone={() => setEditing(false)} onCancel={s ? () => setEditing(false) : undefined} />
           ) : (
-            <>
-              <SavingsCard s={s} from={data.from} />
-            </>
-          )}
-          {s && !editing && (
-            <button type="button" className="btn btn-ghost btn-block" onClick={() => setEditing(true)}>
-              Change goal
-            </button>
+            <SavingsCards s={s} from={data.from} onChange={() => setEditing(true)} />
           )}
         </>
       )}

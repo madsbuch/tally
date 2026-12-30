@@ -3484,6 +3484,142 @@ textarea.manual-editor {
   margin-bottom: 8px;
 }
 
+.savings-intro {
+  margin: 0;
+  font-size: 13px;
+}
+
+.savings-goal {
+  margin-top: 4px;
+}
+
+.savings-goal > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.savings-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+}
+
+.savings-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 1.5s cubic-bezier(0.2, 0.6, 0.4, 1);
+}
+
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* A card's heading and the line under it that says what it's for. */
+.savings-step {
+  margin-bottom: 10px;
+}
+
+.savings-step b,
+.savings-step span {
+  display: block;
+}
+
+.savings-step b {
+  font-size: 15px;
+}
+
+.savings-step span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.savings-chart {
+  margin-top: 16px;
+}
+
+.savings-chart .savings-step {
+  margin-bottom: 4px;
+}
+
+.bank-sum {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 6px 0 12px;
+  text-align: center;
+}
+
+.bank-sum > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.bank-sum > i {
+  font-style: normal;
+  font-size: 18px;
+  line-height: 30px;
+  color: var(--faint);
+}
+
+.bank-sum b,
+.bank-sum span {
+  display: block;
+}
+
+.bank-sum b {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-sum > div:last-child b {
+  color: var(--accent);
+}
+
+.bank-sum > div.bank-over b {
+  color: var(--warn);
+}
+
+.bank-sum span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.bank-coin {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0;
+  vertical-align: top;
+}
+
+.bank-none {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.bank-done {
+  padding: 9px;
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
 .bank {
   margin-top: 14px;
   padding: 8px 12px 12px;
@@ -3597,6 +3733,7 @@ textarea.manual-editor {
   font-size: 12.5px;
   color: var(--muted);
 }
+
 
 .flame {
   display: inline-block;
