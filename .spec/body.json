@@ -130,6 +130,17 @@
       "requirements": [
         "#SAV-7"
       ]
+    },
+    {
+      "id": "US-28",
+      "as": "someone who keeps tracking because of the stores",
+      "want": "to see how each store is spent and where it is heading if nothing more goes in",
+      "soThat": "I can tell what my next entry would change without the app guessing what I'll do",
+      "requirements": [
+        "#BODY-29",
+        "#BODY-30",
+        "#BODY-31"
+      ]
     }
   ],
   "requirements": [
@@ -447,6 +458,18 @@
           "date": "2026-12-30"
         }
       ]
+    },
+    {
+      "id": "BODY-29",
+      "text": "Every card on the Body tab for something that fills and drains says how it is spent, in words with its rate (steady at so much a day, or halving every so long), beside a small drawing of that shape."
+    },
+    {
+      "id": "BODY-30",
+      "text": "Each such card's chart goes on past now, drawn apart from what was, as the course with nothing more taken in: no food, drink, supplement, workout, step or night logged. A day-by-day chart goes half as far ahead as it shows back. The card says when that course crosses the line that matters on it. Muscle glycogen, which only workouts spend, has no forecast."
+    },
+    {
+      "id": "BODY-31",
+      "text": "A forecast that depends on what the user does names that as a condition (\"if you keep 2 µg a day\"), and is shown only beside the one with nothing more taken in."
     }
   ],
   "related": [

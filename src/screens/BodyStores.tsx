@@ -23,8 +23,10 @@ import {
   SLEEP,
   SLEEP_BANDS,
   TRAINING,
+  TRAINING_BANDS,
   LOAD_FOCUS,
 } from "../lib/storeModels";
+import { must } from "../lib/must";
 import { CARDIO_MIN_AVG_HR } from "../lib/exerciseGoals";
 import { STEPS_DAILY, STORE_DAYS_SHOWN, STRENGTH_WEEKLY_SESSIONS } from "../lib/movement";
 import type { FilledStore } from "../lib/movement";
@@ -34,18 +36,24 @@ import InfoButton from "../components/InfoButton";
 import AskCoach from "../components/AskCoach";
 import {
   BandGauge,
+  Forecast,
+  atTime,
   LevelCurve,
   MultiSpark,
   SegPicker,
+  Spend,
   StoreBar,
   TONE_COLOR,
   clock,
   clockDay,
   dayLabel,
 } from "../components/BodyCharts";
+import { daysUntilUnder, shownAhead, steadyUnderAt } from "../lib/forecast";
+import { shiftDay } from "../lib/daystamp";
+import { todayStr } from "../lib/db";
 import ChartProbe from "../components/ChartProbe";
 import { nearestIndex } from "../lib/chartRead";
-import { CARDIO_SHOWN_DAYS, DAY_MS, SLEEP_SHOWN_NIGHTS } from "../lib/body";
+import { CARDIO_SHOWN_DAYS, DAY_MS, SLEEP_SHOWN_NIGHTS, STORE_SHOWN_DAYS } from "../lib/body";
 
 type Snap = BodySnapshot;
 
@@ -83,6 +91,57 @@ function Status({ label, tone, extra }: { label: string; tone: keyof typeof TONE
   );
 }
 
+/** "tomorrow", "by Thu", "by Jan 12", "in ~10 months": `days` from today. */
+export function onDay(days: number): string {
+  if (days === 1) return "tomorrow";
+  const day = shiftDay(todayStr(), days);
+  if (days < 7) return `by ${weekdayOf(day)}`;
+  if (days > 60) return `in ~${Math.round(days / 30.4)} months`;
+  return `by ${shortDay(day)}`;
+}
+
+/** "Jan 12" for a local "YYYY-MM-DD". */
+export function shortDay(day: string): string {
+  return localDate(day).toLocaleDateString([], { day: "numeric", month: "short" });
+}
+
+function weekdayOf(day: string): string {
+  return localDate(day).toLocaleDateString([], { weekday: "short" });
+}
+
+function localDate(day: string): Date {
+  const [y = 0, m = 1, d = 1] = day.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+// Spec: BODY-30
+/**
+ * Where a day-by-day store goes with nothing more taken in, in words: when it
+ * gets under each of `lines` it's over now (`[value, "how it reads"]`), or
+ * that it's still over the first in a year. Null when it's under them all.
+ */
+export function nothingMore(now: number, ahead: number[], lines: [number, string][]): string | null {
+  const bits = lines
+    .filter(([v]) => now >= v)
+    .map(([v, label]) => {
+      const d = daysUntilUnder(now, ahead, v);
+      if (d == null) return `over ${label} all year`;
+      return label === "empty" ? `empty ${onDay(d)}` : `under ${label} ${onDay(d)}`;
+    });
+  return bits.length ? `Nothing more: ${bits.join(" · ")}` : null;
+}
+
+/** The forecast line, when there's something to say. */
+export function OptionalForecast({ text }: { text: string | null }) {
+  return text ? <Forecast>{text}</Forecast> : null;
+}
+
+/** Of `lines` (highest first), the first `now` is over, alone: the one it would cross next. */
+export function nextLine(now: number, lines: [number, string][]): [number, string][] {
+  const line = lines.find(([v]) => now >= v);
+  return line ? [line] : [];
+}
+
 /** "Add a blood test →": the way to pin a lab-anchored store. */
 export function LabLink() {
   const go = useGo();
@@ -102,6 +161,9 @@ export function LabLink() {
 export function ProteinCard({ snap }: { snap: Snap }) {
   const p = snap.protein;
   const goal = Math.round(p.goal);
+  const perMs = p.goal / DAY_MS;
+  const under = steadyUnderAt(p.now, perMs, p.goal, snap.at);
+  const empty = steadyUnderAt(p.now, perMs, 0, snap.at);
   return (
     <div className="card level-card">
       <Head
@@ -128,6 +190,13 @@ export function ProteinCard({ snap }: { snap: Snap }) {
           </>
         }
       />
+      <Spend shape="steady">{goal} g a day, steady</Spend>
+      {empty != null && (
+        <Forecast>
+          Nothing more: {under != null && `under baseline ${atTime(under, snap.at)} · `}
+          empty {atTime(empty, snap.at)}
+        </Forecast>
+      )}
       <LevelCurve
         level={{ ...p, doses: p.doses.filter((d) => d.amount >= PROTEIN_MARK_G) }}
         now={snap.at}
@@ -150,6 +219,10 @@ const PROTEIN_MARK_G = 10;
 export function CardioCard({ snap }: { snap: Snap }) {
   const c = snap.cardio;
   const goal = Math.round(c.goal);
+  const forecast = nothingMore(c.now, c.ahead, [
+    [c.goal, "baseline"],
+    [1e-9, "empty"],
+  ]);
   return (
     <div className="card level-card">
       <Head
@@ -176,9 +249,12 @@ export function CardioCard({ snap }: { snap: Snap }) {
           </>
         }
       />
+      <Spend shape="steady">{goal} min a week, steady</Spend>
+      {forecast && <Forecast>{forecast}</Forecast>}
       <StoreBar
         fraction={c.now / (c.goal * GOAL_STORE_ROOM)}
         series={c.series}
+        ahead={c.ahead.slice(0, shownAhead(CARDIO_SHOWN_DAYS))}
         color="var(--series-2)"
         threshold={1 / GOAL_STORE_ROOM}
         thresholdLabel="baseline"
@@ -191,9 +267,27 @@ export function CardioCard({ snap }: { snap: Snap }) {
 }
 
 // Spec: SAV-7
-function MoveCard({ title, store, color, unit, text }: { title: string; store: FilledStore; color: string; unit: string; text: string }) {
+function MoveCard({
+  title,
+  store,
+  color,
+  unit,
+  text,
+  spend,
+}: {
+  title: string;
+  store: FilledStore;
+  color: string;
+  unit: string;
+  text: string;
+  spend: string;
+}) {
   const int = (v: number) => Math.round(v).toLocaleString();
   const say = (v: number) => (store.goal < 10 ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) : int(v));
+  const forecast = nothingMore(store.now, store.ahead, [
+    [store.goal, "baseline"],
+    [1e-9, "empty"],
+  ]);
   return (
     <div className="card level-card">
       <Head
@@ -210,9 +304,12 @@ function MoveCard({ title, store, color, unit, text }: { title: string; store: F
           </>
         }
       />
+      <Spend shape="steady">{spend}</Spend>
+      {forecast && <Forecast>{forecast}</Forecast>}
       <StoreBar
         fraction={store.now / (store.goal * GOAL_STORE_ROOM)}
         series={store.series}
+        ahead={store.ahead.slice(0, shownAhead(STORE_DAYS_SHOWN))}
         color={color}
         threshold={1 / GOAL_STORE_ROOM}
         thresholdLabel="baseline"
@@ -232,6 +329,7 @@ export function StrengthCard({ store }: { store: FilledStore }) {
       color="var(--series-3)"
       unit="sessions"
       text={`Strength sessions, ${STRENGTH_WEEKLY_SESSIONS} a week. Each one counts the same, however long it took.`}
+      spend={`${STRENGTH_WEEKLY_SESSIONS} sessions a week, steady`}
     />
   );
 }
@@ -244,6 +342,7 @@ export function StepsCard({ store }: { store: FilledStore }) {
       color="var(--series-1)"
       unit="steps"
       text={`Every step your watch counts, ${STEPS_DAILY.toLocaleString()} a day. Long walks fill it, recorded as a workout or not.`}
+      spend={`${STEPS_DAILY.toLocaleString()} steps a day, steady`}
     />
   );
 }
@@ -275,14 +374,12 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <div className="muted small level-caption">
-        {b.lastDay == null
-          ? "No beta-alanine logged in the last four months."
-          : `About +${Math.round(b.fraction * BETA_ALANINE.maxRisePct)}% carnosine · ${b.avg7.toFixed(1)} g/day this week.`}
-      </div>
+      <Spend shape="halving">Halves every {BETA_ALANINE.halfLifeDays} days</Spend>
+      <OptionalForecast text={nothingMore(b.fraction, b.ahead, [[BETA_ALANINE_WORKING, `+${working}%`]])} />
       <StoreBar
         fraction={b.fraction}
         series={b.series}
+        ahead={b.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
         color="var(--accent)"
         threshold={BETA_ALANINE_WORKING}
         thresholdLabel={`+${working}%`}
@@ -295,12 +392,9 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
 
 export function Omega3Card({ snap }: { snap: Snap }) {
   const o = snap.omega3;
-  const advice =
-    o.index >= OMEGA3_TARGET
-      ? `On target. ${o.avg30.toFixed(2)} g EPA + DHA a day keeps it around ${o.settles.toFixed(1)}%.`
-      : o.avg30 < 0.05
-        ? `No fish or fish oil logged lately. About ${o.gramsForTarget.toFixed(1)} g EPA + DHA a day would reach ${OMEGA3_TARGET}%.`
-        : `${o.avg30.toFixed(2)} g EPA + DHA a day settles around ${o.settles.toFixed(1)}%. About ${o.gramsForTarget.toFixed(1)} g a day reaches ${OMEGA3_TARGET}%.`;
+  // Spec: BODY-31
+  const pace = o.avg30 >= 0.05 ? `At ${o.avg30.toFixed(2)} g a day: settles at ${o.settles.toFixed(1)}%` : null;
+  const floor = Math.max(1, OMEGA3.baselinePct + o.offset);
   return (
     <div className="card level-card">
       <Head
@@ -322,6 +416,11 @@ export function Omega3Card({ snap }: { snap: Snap }) {
               chia, walnuts) is ALA and barely counts. A portion of salmon has
               roughly 1.5–2 g; a standard fish-oil capsule 0.3 g.
             </p>
+            {o.index < OMEGA3_TARGET && (
+              <p>
+                About {o.gramsForTarget.toFixed(1)} g EPA + DHA a day would settle it at {OMEGA3_TARGET}%.
+              </p>
+            )}
             <p>
               An omega-3 index test (a finger-prick kit) photographed into the
               Library pins it.
@@ -331,11 +430,16 @@ export function Omega3Card({ snap }: { snap: Snap }) {
           </>
         }
       />
+      <Spend shape="toward">
+        Halves every {OMEGA3.halfLifeDays} days toward {floor.toFixed(1)}%
+      </Spend>
+      <OptionalForecast
+        text={nothingMore(o.index, o.ahead, nextLine(o.index, [[OMEGA3_TARGET, `${OMEGA3_TARGET}%`], [4, "4%"]]))}
+      />
+      {pace && <div className="muted small level-caption">{pace}</div>}
       <Status label={o.band.label} tone={o.band.tone} />
-      <div className="muted small level-caption">
-        {advice} {o.test ? `From your test on ${dayLabel(o.test.day)}.` : "An estimate; a test pins it."}
-      </div>
       <BandGauge
+        ahead={o.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
         value={o.index}
         scaleMax={OMEGA3.scaleMax}
         bands={OMEGA3_BANDS}
@@ -360,17 +464,8 @@ export function Omega3Card({ snap }: { snap: Snap }) {
 
 export function FerritinCard({ snap }: { snap: Snap }) {
   const f = snap.ferritin;
-  const rising = f.avg30 > 0 && f.settles > f.level + 5;
-  const advice =
-    f.level < 50 && rising
-      ? `${f.level < 30 ? "Low" : "Borderline"}, but rising: ${f.avg30.toFixed(1)} mg iron a day settles around ${Math.round(f.settles)} µg/L.`
-      : f.level < 30
-      ? `Low. About ${f.ironForGood.toFixed(0)} mg iron a day would bring it toward 50, but low ferritin has other causes too, worth a word with a doctor.`
-      : f.level < 50
-        ? `Borderline. About ${f.ironForGood.toFixed(0)} mg iron a day settles it around 50.`
-        : f.avg30 > 0
-          ? `${f.avg30.toFixed(1)} mg iron a day settles around ${Math.round(f.settles)} µg/L.`
-          : "No iron logged lately.";
+  // Spec: BODY-31
+  const pace = f.avg30 > 0 ? `At ${f.avg30.toFixed(1)} mg a day: settles at ${Math.round(f.settles)}` : null;
   return (
     <div className="card level-card">
       <Head
@@ -392,6 +487,12 @@ export function FerritinCard({ snap }: { snap: Snap }) {
               from meat absorbs better than from plants, and tea or coffee with
               a meal cuts it.
             </p>
+            {f.level < 50 && (
+              <p>
+                About {f.ironForGood.toFixed(0)} mg iron a day would settle it around 50
+                {f.level < 30 ? ", but low ferritin has other causes too, worth a word with a doctor" : ""}.
+              </p>
+            )}
             <p>
               The least certain card: not every logged food has its iron
               estimated. A ferritin result in the Library pins it, and from then
@@ -401,11 +502,12 @@ export function FerritinCard({ snap }: { snap: Snap }) {
           </>
         }
       />
+      <Spend shape="steady">{FERRITIN.lossMgPerDay} mg of iron a day, steady</Spend>
+      <OptionalForecast text={nothingMore(f.level, f.ahead, nextLine(f.level, [[50, "50"], [30, "30"]]))} />
+      {pace && <div className="muted small level-caption">{pace}</div>}
       <Status label={f.band.label} tone={f.band.tone} />
-      <div className="muted small level-caption">
-        {advice} {f.test ? `From your test on ${dayLabel(f.test.day)}.` : "An estimate; a test pins it."}
-      </div>
       <BandGauge
+        ahead={f.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
         value={f.level}
         scaleMax={FERRITIN.scaleMax}
         read={(v) => `${Math.round(v)} µg/L`}
@@ -469,6 +571,15 @@ export function ReservesCard({ snap }: { snap: Snap }) {
               <span className="tank-mark" style={{ left: `${(1 / RESERVE_CAP) * 100}%` }} />
             </div>
             <span className="reserve-value">{Math.round(Math.min(RESERVE_CAP, r.fraction) * 100)}%</span>
+            <div className="reserve-ahead">
+              <Spend shape="halving">
+                Halves every {r.def.halfLifeDays} days
+                {(() => {
+                  const words = nothingMore(r.fraction, r.ahead, nextLine(r.fraction, [[0.9, "90%"], [0.5, "50%"]]));
+                  return words ? ` · ${words.replace("Nothing more: ", "")}` : "";
+                })()}
+              </Spend>
+            </div>
           </div>
         ))}
       </div>
@@ -504,8 +615,12 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
   let caption: string;
   if (!g.hasData) caption = "No carbs or workouts logged in the last few days.";
   else if (g.ketosisAt != null && g.ketosisAt <= now) caption = `Liver low: running on fat, ketones around ${g.ketone.toFixed(1)}.`;
-  else if (g.ketosisAt != null) caption = `Under ${pct}% around ${clockDay(g.ketosisAt, now)} if you eat no more carbs.`;
+  else if (g.ketosisAt != null) caption = "";
   else caption = "Plenty in the liver for the next day.";
+  const forecast =
+    g.hasData && g.ketosisAt != null && g.ketosisAt > now
+      ? `No more carbs: under ${pct}% ${atTime(g.ketosisAt, now)}`
+      : null;
 
   const hasReadings = g.checks.some((c) => c.reading.ketone != null);
   const ketonePeak = Math.max(
@@ -521,7 +636,9 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         unit="% liver"
         info={<GlycogenInfo snap={snap} />}
       />
-      <div className="muted small level-caption">{caption}</div>
+      <Spend shape="halving">~{GLYCOGEN.demandGPerH} g an hour, less as it empties</Spend>
+      <OptionalForecast text={forecast} />
+      {caption && <div className="muted small level-caption">{caption}</div>}
       <LevelCurve
         level={g.curve}
         now={now}
@@ -705,6 +822,7 @@ function MuscleSection({ snap }: { snap: Snap }) {
           <span className="muted"> · {Math.round(g.muscleG)} g</span>
         </span>
       </div>
+      <Spend shape="used">Only workouts spend it</Spend>
       <div className="tank">
         <div className="tank-fill" style={{ width: `${Math.min(1, g.muscle) * 100}%` }} />
       </div>
@@ -758,6 +876,9 @@ function garminWord(v: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+/** Under this acute ÷ chronic, training is easing off. */
+const EASING_RATIO = must(TRAINING_BANDS.find((b) => b.key === "easing"), "easing band").upTo;
+
 export function TrainingCard({ snap }: { snap: Snap }) {
   const t = snap.training;
   const g = t.garmin;
@@ -765,6 +886,9 @@ export function TrainingCard({ snap }: { snap: Snap }) {
   const acute = fromGarmin ? (g?.acute ?? 0) : t.fatigue * TRAINING.weekly;
   const chronic = fromGarmin ? (g?.chronic ?? 0) : t.fitness * TRAINING.weekly;
   const uncounted = t.workouts28 - t.garminCounted;
+  // Spec: BODY-30
+  const easingAt = t.ratio != null && t.ratio >= EASING_RATIO ? t.ratioAhead.findIndex((r) => r != null && r < EASING_RATIO) : -1;
+  const easing = easingAt < 0 ? null : easingAt + 1;
   const garminBits = g
     ? [
         g.status ? garminWord(g.status) : null,
@@ -801,31 +925,46 @@ export function TrainingCard({ snap }: { snap: Snap }) {
               optional sign-in), the ratio is Garmin&apos;s; the chart is
               always worked out here from your workouts.
             </p>
+            {uncounted > 0 && (
+              <p>
+                {uncounted} of {t.workouts28} workouts in the last 4 weeks had no Garmin load and count by their
+                calories.
+              </p>
+            )}
           </>
         }
       />
+      <Spend shape="halving">
+        Chronic halves in {Math.round(TRAINING.fitnessDays * Math.LN2)} days, acute in{" "}
+        {Math.round(TRAINING.fatigueDays * Math.LN2)}
+      </Spend>
+      {easing != null && <Forecast>No more training: under {EASING_RATIO} {onDay(easing)}</Forecast>}
       {t.band ? (
         <Status label={t.band.label} tone={t.band.tone} extra={`${t.sessions7} workout${t.sessions7 === 1 ? "" : "s"} this week`} />
       ) : null}
       <div className="muted small level-caption">
         {t.ratio == null
-          ? "Not enough training yet to read a ratio. It takes a few weeks of workouts."
-          : `Acute ${Math.round(acute)} · chronic ${Math.round(chronic)}${fromGarmin ? " (Garmin)" : ""}.`}
-        {garminBits.length > 0 && (
-          <span style={{ display: "block" }}>Garmin: {garminBits.join(" · ")}.</span>
-        )}
-        {uncounted > 0 && (
-          <span className="faint" style={{ display: "block" }}>
-            {uncounted} of {t.workouts28} workouts in the last 4 weeks had no Garmin load and count by their calories.
-          </span>
-        )}
+          ? "Not enough training yet for a ratio."
+          : `Acute ${Math.round(acute)} · chronic ${Math.round(chronic)}${fromGarmin ? " (Garmin)" : ""}`}
+        {garminBits.length > 0 && <span style={{ display: "block" }}>Garmin: {garminBits.join(" · ")}</span>}
       </div>
       <MultiSpark
         read={(v) => String(Math.round(v))}
         since="60 days ago"
         lines={[
-          { values: t.fitnessSeries, color: "var(--accent)", label: "chronic" },
-          { values: t.fatigueSeries, color: "var(--warn)", label: "acute", dashed: true },
+          {
+            values: t.fitnessSeries,
+            ahead: t.fitnessAhead.slice(0, shownAhead(STORE_SHOWN_DAYS)),
+            color: "var(--accent)",
+            label: "chronic",
+          },
+          {
+            values: t.fatigueSeries,
+            ahead: t.fatigueAhead.slice(0, shownAhead(STORE_SHOWN_DAYS)),
+            color: "var(--warn)",
+            label: "acute",
+            dashed: true,
+          },
         ]}
       />
       <LoadFocusBars focus={t.focus} />
@@ -941,13 +1080,15 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
           </>
         }
       />
+      <Spend shape="halving">Halves every {SLEEP.halfLifeNights} nights</Spend>
+      <OptionalForecast text={nothingMore(s.debtH, s.ahead, [[3, "3 h"]])} />
       <Status label={s.band.label} tone={s.band.tone} />
       <div className="muted small level-caption">
         {s.nights14 === 0
-          ? "No sleep synced in the last two weeks. Health Connect brings it in."
+          ? "No sleep synced in two weeks."
           : s.avg7H == null
-            ? `No nights synced this week; need set to ${s.needH} h.`
-            : `Averaging ${hm(s.avg7H)} over the last week, against ${s.needH} h.`}
+            ? "No nights synced this week."
+            : `${hm(s.avg7H)} a night this week, need ${s.needH} h`}
       </div>
       <BandGauge
         value={s.debtH}
@@ -956,6 +1097,7 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
         ticks={[3, 6, 10]}
         lines={[6]}
         series={s.series}
+        ahead={s.ahead.slice(0, shownAhead(SLEEP_SHOWN_NIGHTS))}
         band={s.band}
         since={`${SLEEP_SHOWN_NIGHTS} nights ago`}
         format={(n) => `${n} h`}

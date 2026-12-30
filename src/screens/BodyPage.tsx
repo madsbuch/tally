@@ -28,6 +28,7 @@ import {
 } from "../lib/body";
 import type { BodyProfile, BodySnapshot, Intake } from "../lib/body";
 import {
+  ALCOHOL_CLEARANCE_G_PER_KG_H,
   CAFFEINE_HALF_LIVES,
   CAFFEINE_SLEEP_MG,
   CREATINE,
@@ -44,8 +45,11 @@ import { todayStr } from "../lib/db";
 import InfoButton from "../components/InfoButton";
 import {
   BandGauge,
+  Forecast,
+  atTime,
   LevelCurve,
   SegPicker,
+  Spend,
   StoreBar,
   TONE_COLOR,
   clock,
@@ -61,6 +65,10 @@ import {
   FerritinCard,
   GlycogenCard,
   LabLink,
+  nextLine,
+  nothingMore,
+  shortDay,
+  OptionalForecast,
   Omega3Card,
   ProteinCard,
   ReservesCard,
@@ -77,16 +85,13 @@ import { nightPatterns } from "../lib/bodyNights";
 import { loadMovement } from "../lib/movement";
 import type { MovementStores } from "../lib/movement";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
+import { shownAhead } from "../lib/forecast";
+import { STORE_SHOWN_DAYS } from "../lib/body";
 
 const WORKING_PCT = Math.round(CREATINE_WORKING * 100);
 
-/** What the vitamin D number means and what to do about it, in a line. */
-function vitaminDCaption(v: BodySnapshot["vitaminD"]): string {
-  const source = v.test
-    ? `From your blood test on ${dayLabel(v.test.day)}.`
-    : "Estimated from an average sun year. Add a blood test to pin it.";
-  const pace =
-    v.avg30 >= 0.1 ? `At ${v.avg30.toFixed(1)} µg/day you'll be around ${Math.round(v.projected)} by ${dayLabel(v.projectedDay)}.` : "";
+/** What the vitamin D number means and what to do about it, for behind the ⓘ. */
+function vitaminDAdvice(v: BodySnapshot["vitaminD"]): string {
   let advice: string;
   if (v.level < VITAMIN_D_ENOUGH || v.projected < VITAMIN_D_ENOUGH) {
     advice = `Not enough stored. About ${Math.ceil(v.ugForEnough)} µg a day keeps you over ${VITAMIN_D_ENOUGH} through winter.`;
@@ -99,15 +104,29 @@ function vitaminDCaption(v: BodySnapshot["vitaminD"]): string {
   } else {
     advice = "Higher than it needs to be. There's no gain past 150.";
   }
-  return [advice, pace, source].filter(Boolean).join(" ");
+  return advice;
+}
+
+// Spec: BODY-30
+/** Where vitamin D goes with none taken: under the next line it's over. */
+function vitaminDForecast(v: BodySnapshot["vitaminD"]): string | null {
+  return nothingMore(
+    v.level,
+    v.ahead,
+    nextLine(v.level, [
+      [VITAMIN_D_TARGET, String(VITAMIN_D_TARGET)],
+      [VITAMIN_D_ENOUGH, String(VITAMIN_D_ENOUGH)],
+      [30, "30"],
+    ]),
+  );
 }
 
 /** When the last coffee of the day should be, in a line. */
 function lastCupCaption(c: LastCup, now: number): string {
-  const bed = `bed around ${clock(c.bedAt)}`;
-  if (c.at == null) return `Another ${c.mg} mg cup now would still be over ${CAFFEINE_SLEEP_MG} mg at ${bed}.`;
-  if (c.bedAt - c.at < 10 * 60_000) return `A ${c.mg} mg cup fits any time before ${bed}.`;
-  return `Last ${c.mg} mg cup by ${clockDay(c.at, now)}, for ${bed}.`;
+  const bed = `bed at ${clock(c.bedAt)}`;
+  if (c.at == null) return `No more cups before ${bed}`;
+  if (c.bedAt - c.at < 10 * 60_000) return `A cup fits any time before ${bed}`;
+  return `Last cup by ${clockDay(c.at, now)} for ${bed}`;
 }
 
 export default function BodyPage() {
@@ -215,16 +234,17 @@ export default function BodyPage() {
                 <span className="level-unit"> mg</span>
               </div>
             </div>
-            <div className="muted small level-caption">
-              {snap.caffeine.now < 1 && snap.caffeine.doses.length === 0
-                ? "None in your body."
-                : snap.caffeine.belowSleepAt == null
-                  ? `Above ${CAFFEINE_SLEEP_MG} mg for the next two days.`
-                  : snap.caffeine.belowSleepAt <= now
-                    ? `Under ${CAFFEINE_SLEEP_MG} mg: clear for sleep.`
-                    : `Under ${CAFFEINE_SLEEP_MG} mg at ${clockDay(snap.caffeine.belowSleepAt, now)}.`}
-              {cup && ` ${lastCupCaption(cup, now)}`}
-            </div>
+            <Spend shape="halving">Halves every {snap.profile.caffeineHalfLifeH} h</Spend>
+            {snap.caffeine.belowSleepAt == null ? (
+              <Forecast>Nothing more: over {CAFFEINE_SLEEP_MG} mg for two days</Forecast>
+            ) : (
+              snap.caffeine.belowSleepAt > now && (
+                <Forecast>
+                  Nothing more: under {CAFFEINE_SLEEP_MG} mg {atTime(snap.caffeine.belowSleepAt, now)}
+                </Forecast>
+              )
+            )}
+            {cup && <div className="muted small level-caption">{lastCupCaption(cup, now)}</div>}
             <LevelCurve
               level={snap.caffeine}
               now={now}
@@ -247,7 +267,7 @@ export default function BodyPage() {
                   <p>
                     Worked out from the alcohol in what you&apos;ve logged. Unlike
                     caffeine it clears at a steady rate, about{" "}
-                    {Math.round(snap.profile.weightKg * 0.11)} g an hour at{" "}
+                    {Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour at{" "}
                     {Math.round(snap.profile.weightKg)} kg
                     {snap.profile.weightKnown ? "" : " (assumed, no weight synced)"},
                     however much is in you, which is why the fifth drink takes as
@@ -265,14 +285,19 @@ export default function BodyPage() {
                 <span className="level-unit"> drinks</span>
               </div>
             </div>
+            <Spend shape="steady">{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour, steady</Spend>
+            {snap.alcohol.now >= 0.1 && (
+              <Forecast>
+                Nothing more: cleared{" "}
+                {snap.alcohol.goneAt == null ? "in over two days" : atTime(snap.alcohol.goneAt, now)}
+              </Forecast>
+            )}
             <div className="muted small level-caption">
               {snap.alcohol.now < 0.1 && snap.alcohol.doses.length === 0
                 ? "None in your body."
                 : snap.alcohol.now < 0.1
                   ? "Cleared."
-                  : `${Math.round(snap.alcohol.now)} g · ~${snap.alcohol.promille.toFixed(2)} ‰ · cleared ${
-                      snap.alcohol.goneAt == null ? "in over two days" : `at ${clockDay(snap.alcohol.goneAt, now)}`
-                    }`}
+                  : `${Math.round(snap.alcohol.now)} g · ~${snap.alcohol.promille.toFixed(2)} ‰`}
             </div>
             {(snap.alcohol.doses.length > 0 || snap.alcohol.now >= 0.1) && (
               <LevelCurve
@@ -323,16 +348,20 @@ export default function BodyPage() {
                 <span className="level-unit">% full</span>
               </div>
             </div>
-            <div className="muted small level-caption">
-              {snap.creatine.lastDay == null
-                ? "No creatine logged in the last four months."
-                : snap.creatine.belowWorkingOn == null
-                  ? `Under ${WORKING_PCT}%. About ${snap.creatine.daysToWorking} days of 5 g a day gets it back over.`
-                  : `Over ${WORKING_PCT}% until ${dayLabel(snap.creatine.belowWorkingOn)} without more.`}
-            </div>
+            <Spend shape="halving">Halves every {CREATINE.halfLifeDays} days</Spend>
+            <OptionalForecast
+              text={nothingMore(snap.creatine.fraction, snap.creatine.ahead, [[CREATINE_WORKING, `${WORKING_PCT}%`]])}
+            />
+            {snap.creatine.lastDay != null && snap.creatine.fraction < CREATINE_WORKING && (
+              // Spec: BODY-31
+              <div className="muted small level-caption">
+                At 5 g a day: over {WORKING_PCT}% in {snap.creatine.daysToWorking} days
+              </div>
+            )}
             <StoreBar
               fraction={snap.creatine.fraction}
               series={snap.creatine.series}
+              ahead={snap.creatine.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
               color="var(--accent)"
               threshold={CREATINE_WORKING}
               thresholdLabel={`${WORKING_PCT}%`}
@@ -369,6 +398,11 @@ export default function BodyPage() {
                     Library: the newest one with a vitamin D value (up to a year
                     old) sets where you are, and the model carries it forward.
                   </p>
+                  <p>
+                    {vitaminDAdvice(snap.vitaminD)}
+                    {snap.vitaminD.contribution >= 1 &&
+                      ` What you've logged adds about ${Math.round(snap.vitaminD.contribution)} nmol/L.`}
+                  </p>
                   {snap.vitaminD.test && (
                     <p>
                       Using your test from {dayLabel(snap.vitaminD.test.day)}:{" "}
@@ -385,16 +419,18 @@ export default function BodyPage() {
                 <span className="level-unit"> nmol/L</span>
               </div>
             </div>
+            <Spend shape="toward">Halves every {VITAMIN_D.halfLifeDays} days toward the season&apos;s level</Spend>
+            <OptionalForecast text={vitaminDForecast(snap.vitaminD)} />
+            {snap.vitaminD.avg30 >= 0.1 && (
+              // Spec: BODY-31
+              <div className="muted small level-caption">
+                At {snap.vitaminD.avg30.toFixed(1)} µg a day: ~{Math.round(snap.vitaminD.projected)} by{" "}
+                {shortDay(snap.vitaminD.projectedDay)}
+              </div>
+            )}
             <div className="store-status" style={{ color: TONE_COLOR[snap.vitaminD.band.tone] }}>
               {snap.vitaminD.band.label}
-              {snap.vitaminD.contribution >= 1 && (
-                <span className="muted">
-                  {" "}
-                  · +{Math.round(snap.vitaminD.contribution)} from what you&apos;ve logged
-                </span>
-              )}
             </div>
-            <div className="muted small level-caption">{vitaminDCaption(snap.vitaminD)}</div>
             <BandGauge
               value={snap.vitaminD.level}
               scaleMax={150}
@@ -403,6 +439,7 @@ export default function BodyPage() {
               ticks={[30, VITAMIN_D_ENOUGH, VITAMIN_D_TARGET]}
               lines={[VITAMIN_D_ENOUGH, VITAMIN_D_TARGET]}
               series={snap.vitaminD.series}
+              ahead={snap.vitaminD.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
               band={snap.vitaminD.band}
             />
             <div className="store-links">

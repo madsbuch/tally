@@ -727,11 +727,11 @@ export interface TrainingDay {
   fatigue: number;
 }
 
-export function trainingLoad(dailyLoad: number[]): TrainingDay[] {
+/** Fitness and fatigue after each day of `dailyLoad`, from `start` (none, by default). */
+export function trainingLoad(dailyLoad: number[], start: TrainingDay = { fitness: 0, fatigue: 0 }): TrainingDay[] {
   const kf = 1 - Math.exp(-1 / TRAINING.fitnessDays);
   const ka = 1 - Math.exp(-1 / TRAINING.fatigueDays);
-  let fitness = 0;
-  let fatigue = 0;
+  let { fitness, fatigue } = start;
   return dailyLoad.map((l) => {
     fitness += (l - fitness) * kf;
     fatigue += (l - fatigue) * ka;

@@ -10,6 +10,7 @@ import { shiftDay } from "./daystamp";
 import { garminDetailsForWorkouts } from "./garminDb";
 import type { GarminWorkoutDetail } from "./garminDb";
 import { goalStoreAt } from "./storeModels";
+import { steadyAhead } from "./forecast";
 
 export const STRENGTH_WEEKLY_SESSIONS = 2;
 export const STEPS_DAILY = 8000;
@@ -24,6 +25,8 @@ export function isStrength(w: { title: string; icon: string | null }, garminType
 
 export interface FilledStore extends GoalStore {
   series: number[];
+  /** With nothing more, a day at a time from tomorrow (lib/forecast.ts). */
+  ahead: number[];
 }
 
 // Spec: SAV-7
@@ -31,7 +34,8 @@ function weekStore(doses: { at: number; amount: number }[], goal: number, now: n
   const rate = { goal, periodMs: 7 * DAY_MS };
   const moments = Array.from({ length: STORE_DAYS_SHOWN + 1 }, (_, i) => now - (STORE_DAYS_SHOWN - i) * DAY_MS);
   const series = goalStoreAt(doses, rate, moments, since);
-  return { goal, now: series[series.length - 1] ?? goal, series };
+  const level = series[series.length - 1] ?? goal;
+  return { goal, now: level, series, ahead: steadyAhead(level, goal / 7) };
 }
 
 export interface MovementStores {

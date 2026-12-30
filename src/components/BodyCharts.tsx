@@ -3,6 +3,7 @@
  * the small pickers inside info sheets. Shared by BodyPage and BodyStores.
  */
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { STORE_SHOWN_DAYS } from "../lib/body";
 import type { HourlyLevel } from "../lib/body";
 import type { Point } from "../lib/bodyModel";
@@ -48,6 +49,11 @@ export function clockDay(ms: number, now: number): string {
   return new Date(ms).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+/** "at 22:10" today, else "tomorrow 01:30" or "Thu 13:00". */
+export function atTime(ms: number, now: number): string {
+  return todayStr(new Date(ms)) === todayStr(new Date(now)) ? `at ${clock(ms)}` : clockDay(ms, now);
+}
+
 /** "Thu 12 Nov" for a local "YYYY-MM-DD". */
 export function dayLabel(day: string): string {
   const [y = 0, m = 1, d = 1] = day.split("-").map(Number);
@@ -58,15 +64,98 @@ export function dayLabel(day: string): string {
   });
 }
 
-/** A history's reading: the day nearest, its last point being today. */
-function dayReading(share: number, count: number, values: (i: number) => ChartReading["values"]): ChartReading {
+/** A history's reading: the day nearest, the point at `today` being today (the last, by default). */
+function dayReading(
+  share: number,
+  count: number,
+  values: (i: number) => ChartReading["values"],
+  today = count - 1,
+): ChartReading {
   const i = nearestIndex(count, share);
-  const ago = count - 1 - i;
+  const ago = today - i;
   return {
     x: count > 1 ? i / (count - 1) : 0,
     when: ago === 0 ? "today" : dayLabel(shiftDay(todayStr(), -ago)),
     values: values(i),
   };
+}
+
+// Spec: BODY-29
+/** How a store is spent, as a shape: steady, halving to empty, halving toward a floor, or only by use. */
+export type SpendShape = "steady" | "halving" | "toward" | "used";
+
+const SPEND_PATH: Record<SpendShape, string> = {
+  steady: "M2,2L22,12",
+  halving: "M2,1C6,9 11,12 22,12.5",
+  toward: "M2,1C6,7 11,8.6 22,9",
+  used: "M2,2H8V6H14V10H22",
+};
+
+/** The line under a store's title that says how it's spent: a small drawing of the shape, and the rate in words. */
+export function Spend({ shape, children }: { shape: SpendShape; children: ReactNode }) {
+  return (
+    <div className="spend-line">
+      <svg className="spend-shape" viewBox="0 0 24 14" aria-hidden>
+        {shape === "toward" && <line x1={2} x2={22} y1={11.5} y2={11.5} className="spend-floor" />}
+        <path d={SPEND_PATH[shape]} />
+      </svg>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+// Spec: BODY-30
+/** A store's course with nothing more taken in, in words, marked dashed like the chart's part ahead. */
+export function Forecast({ children }: { children: ReactNode }) {
+  return (
+    <div className="forecast-line">
+      <svg className="spend-shape" viewBox="0 0 24 14" aria-hidden>
+        <path d="M2,7H22" />
+      </svg>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+/**
+ * A day-by-day history and the days ahead of it, on one x axis: where each
+ * point goes, the path of each part, and where today is (0..100).
+ */
+function daySpark(series: number[], ahead: number[], yOf: (v: number) => number) {
+  const total = series.length + ahead.length;
+  const xOf = (i: number) => (i / Math.max(1, total - 1)) * 100;
+  const pts = (vs: number[], from: number) => vs.map((v, i) => `${xOf(from + i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+  const last = series[series.length - 1];
+  return {
+    total,
+    todayX: xOf(series.length - 1),
+    past: pts(series, 0),
+    future: ahead.length && last != null ? pts([last, ...ahead], series.length - 1) : "",
+    at: (i: number) => (i < series.length ? series[i] : ahead[i - series.length]) ?? 0,
+  };
+}
+
+/** Under a day-by-day chart: how far back, today where it falls, and how far ahead. */
+function DayAxis({ since, todayX, ahead, middle }: { since: string; todayX: number; ahead: number; middle?: ReactNode }) {
+  if (ahead === 0) {
+    return (
+      <div className="level-axis">
+        <span>{since}</span>
+        {middle}
+        <span>today</span>
+      </div>
+    );
+  }
+  return (
+    <div className="level-axis level-axis-ahead">
+      <span>{since}</span>
+      <span className="axis-today" style={{ left: `${todayX}%` }}>
+        today
+      </span>
+      {middle}
+      <span>in {ahead} days</span>
+    </div>
+  );
 }
 
 const VB_W = 300;
@@ -275,10 +364,13 @@ export function StoreBar({
   thresholdLabel,
   scaleMax,
   since = `${STORE_SHOWN_DAYS} days ago`,
+  ahead = [],
   read,
 }: {
   fraction: number;
   series: number[];
+  /** The days after today with nothing more taken in, drawn dashed. */
+  ahead?: number[];
   color: string;
   /** A line across bar and history, as a fraction of `scaleMax`. */
   threshold?: number;
@@ -296,12 +388,10 @@ export function StoreBar({
     const id = requestAnimationFrame(() => setShown(fraction));
     return () => cancelAnimationFrame(id);
   }, [fraction]);
-  const peak = Math.max(...series, 0);
+  const peak = Math.max(...series, ...ahead, 0);
   const max = scaleMax ?? Math.max(1e-9, peak);
   const yOf = (v: number) => 30 - (v / max) * 28;
-  const pts = series
-    .map((v, i) => `${((i / Math.max(1, series.length - 1)) * 100).toFixed(1)},${yOf(v).toFixed(1)}`)
-    .join(" ");
+  const spark = daySpark(series, ahead, yOf);
   return (
     <div style={{ "--level": color }}>
       <div className="tank-wrap">
@@ -327,23 +417,40 @@ export function StoreBar({
                 vectorEffect="non-scaling-stroke"
               />
             )}
-            <polyline points={pts} vectorEffect="non-scaling-stroke" />
+            <SparkLines spark={spark} height={30} />
           </svg>
           <ChartProbe
             read={(share) =>
-              dayReading(share, series.length, (i) => {
-                const v = series[i] ?? 0;
-                return [{ text: read(v), y: yOf(v) / 30 }];
-              })
+              dayReading(
+                share,
+                spark.total,
+                (i) => {
+                  const v = spark.at(i);
+                  return [{ text: read(v), y: yOf(v) / 30 }];
+                },
+                series.length - 1,
+              )
             }
           />
         </div>
       )}
-      <div className="level-axis">
-        <span>{since}</span>
-        <span>today</span>
-      </div>
+      <DayAxis since={since} todayX={spark.todayX} ahead={ahead.length} />
     </div>
+  );
+}
+
+/** A history solid, the days ahead dashed, and a line at today between them. */
+function SparkLines({ spark, height, style }: { spark: ReturnType<typeof daySpark>; height: number; style?: CSSProperties }) {
+  return (
+    <>
+      <polyline points={spark.past} style={style} vectorEffect="non-scaling-stroke" />
+      {spark.future && (
+        <>
+          <polyline points={spark.future} style={style} className="spark-ahead" vectorEffect="non-scaling-stroke" />
+          <line x1={spark.todayX} x2={spark.todayX} y1={0} y2={height} className="level-now-line" vectorEffect="non-scaling-stroke" />
+        </>
+      )}
+    </>
   );
 }
 
@@ -369,6 +476,7 @@ export function BandGauge({
   series,
   band,
   since,
+  ahead = [],
   format = (n) => String(n),
   read,
 }: {
@@ -383,6 +491,8 @@ export function BandGauge({
   /** The band `value` is in: colours the fill. */
   band: Band;
   since?: string;
+  /** The days after today with nothing more taken in, drawn dashed. */
+  ahead?: number[];
   format?: (n: number) => string;
   /** A value of `series` in words, unit and all: "64 nmol/L". */
   read: (n: number) => string;
@@ -394,9 +504,7 @@ export function BandGauge({
   }, [value]);
   const pct = (n: number) => `${(Math.min(scaleMax, Math.max(0, n)) / scaleMax) * 100}%`;
   const yOf = (n: number) => 30 - (Math.min(scaleMax, Math.max(0, n)) / scaleMax) * 28;
-  const pts = series
-    .map((n, i) => `${((i / Math.max(1, series.length - 1)) * 100).toFixed(1)},${yOf(n).toFixed(1)}`)
-    .join(" ");
+  const spark = daySpark(series, ahead, yOf);
   let from = 0;
   const segs = bands
     .map((b) => {
@@ -438,22 +546,24 @@ export function BandGauge({
                 vectorEffect="non-scaling-stroke"
               />
             ))}
-            <polyline points={pts} vectorEffect="non-scaling-stroke" />
+            <SparkLines spark={spark} height={30} />
           </svg>
           <ChartProbe
             read={(share) =>
-              dayReading(share, series.length, (i) => {
-                const v = series[i] ?? 0;
-                return [{ text: read(v), y: yOf(v) / 30 }];
-              })
+              dayReading(
+                share,
+                spark.total,
+                (i) => {
+                  const v = spark.at(i);
+                  return [{ text: read(v), y: yOf(v) / 30 }];
+                },
+                series.length - 1,
+              )
             }
           />
         </div>
       )}
-      <div className="level-axis">
-        <span>{since ?? `${STORE_SHOWN_DAYS} days ago`}</span>
-        <span>today</span>
-      </div>
+      <DayAxis since={since ?? `${STORE_SHOWN_DAYS} days ago`} todayX={spark.todayX} ahead={ahead.length} />
     </div>
   );
 }
@@ -464,46 +574,60 @@ export function MultiSpark({
   since,
   read,
 }: {
-  lines: { values: number[]; color: string; label: string; dashed?: boolean }[];
+  lines: { values: number[]; ahead?: number[]; color: string; label: string; dashed?: boolean }[];
   since: string;
   read: (v: number) => string;
 }) {
-  const max = Math.max(1e-6, ...lines.flatMap((l) => l.values));
+  const max = Math.max(1e-6, ...lines.flatMap((l) => [...l.values, ...(l.ahead ?? [])]));
   const yOf = (v: number) => 40 - (v / max) * 37;
+  const sparks = lines.map((l) => daySpark(l.values, l.ahead ?? [], yOf));
+  const back = Math.max(0, ...lines.map((l) => l.values.length));
+  const ahead = Math.max(0, ...lines.map((l) => l.ahead?.length ?? 0));
+  const todayX = sparks[0]?.todayX ?? 100;
+  const legend = (
+    <span className="multi-spark-legend">
+      {lines.map((l) => (
+        <span key={l.label}>
+          <i style={{ background: l.color }} /> {l.label}
+        </span>
+      ))}
+    </span>
+  );
   return (
     <div>
       <div className="spark-plot">
         <svg className="store-spark multi-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
-          {lines.map((l) => (
-            <polyline
-              key={l.label}
-              points={l.values
-                .map((v, i) => `${((i / Math.max(1, l.values.length - 1)) * 100).toFixed(1)},${yOf(v).toFixed(1)}`)
-                .join(" ")}
-              style={{ stroke: l.color, strokeDasharray: l.dashed ? "3 3" : undefined }}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
+          {lines.map((l, i) => {
+            const spark = sparks[i];
+            return (
+              spark && (
+                <SparkLines
+                  key={l.label}
+                  spark={spark}
+                  height={40}
+                  style={{ stroke: l.color, strokeDasharray: l.dashed ? "3 3" : undefined }}
+                />
+              )
+            );
+          })}
         </svg>
         <ChartProbe
           read={(share) =>
-            dayReading(share, Math.max(0, ...lines.map((l) => l.values.length)), (i) =>
-              lines.map((l) => ({ text: `${l.label} ${read(l.values[i] ?? 0)}`, y: yOf(l.values[i] ?? 0) / 40, color: l.color })),
+            dayReading(
+              share,
+              back + ahead,
+              (i) =>
+                lines.map((l, j) => {
+                  const v = sparks[j]?.at(i) ?? 0;
+                  return { text: `${l.label} ${read(v)}`, y: yOf(v) / 40, color: l.color };
+                }),
+              back - 1,
             )
           }
         />
       </div>
-      <div className="level-axis">
-        <span>{since}</span>
-        <span className="multi-spark-legend">
-          {lines.map((l) => (
-            <span key={l.label}>
-              <i style={{ background: l.color }} /> {l.label}
-            </span>
-          ))}
-        </span>
-        <span>today</span>
-      </div>
+      <DayAxis since={since} todayX={todayX} ahead={ahead} middle={ahead ? undefined : legend} />
+      {ahead > 0 && <div className="level-axis multi-spark-below">{legend}</div>}
     </div>
   );
 }

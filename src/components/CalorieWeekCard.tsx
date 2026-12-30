@@ -8,7 +8,7 @@ import { CALORIE_WINDOW_DAYS, startOf } from "../lib/calorieWeek";
 import type { CalorieWeek } from "../lib/calorieWeek";
 import { useGo } from "../lib/navigation";
 import { readLine } from "../lib/chartRead";
-import { SegPicker, clock, dayLabel } from "./BodyCharts";
+import { Forecast, SegPicker, Spend, atTime, clock, dayLabel } from "./BodyCharts";
 import ChartProbe from "./ChartProbe";
 import { Head } from "../screens/BodyStores";
 
@@ -157,6 +157,15 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
 // Spec: BODY-24
 // Spec: BODY-25
 // Spec: BODY-26
+// Spec: BODY-30
+/** Where the balance goes with nothing more eaten: back on target, or where midnight leaves it. */
+function tonightWords(week: CalorieWeek, now: number): string {
+  if (week.now > 0 && week.tonight <= 0 && week.burnPerHour > 0) {
+    return `Nothing more: back on target ${atTime(now + (week.now / week.burnPerHour) * HOUR, now)}`;
+  }
+  return `Nothing more: ${side(week.tonight)} at midnight`;
+}
+
 export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
   const go = useGo();
   const [zoom, setZoom] = useState<number>(1);
@@ -195,8 +204,10 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
           </>
         }
       />
+      {week && <Spend shape="steady">{target} kcal a day, steady</Spend>}
       {week && today ? (
         <>
+          <Forecast>{tonightWords(week, snap.at)}</Forecast>
           <SegPicker options={ZOOMS} value={zoom} onChange={setZoom} format={(z) => (z === 1 ? "Today" : "Week")} />
           {zoom === 1 ? <DayCurve week={week} now={snap.at} /> : <WeekCurve week={week} />}
         </>

@@ -49,6 +49,7 @@ import type {
 import {
   CAFFEINE_HALF_LIVES,
   CAFFEINE_SLEEP_MG,
+  CREATINE,
   DAY_MS,
   DEFAULT_CAFFEINE_HALF_LIFE_H,
   DEFAULT_WEIGHT_KG,
@@ -74,13 +75,16 @@ import {
 import type { Dose, Point, VitaminDBand } from "./bodyModel";
 import {
   BETA_ALANINE,
+  FERRITIN,
   FERRITIN_BANDS,
   LIVER_KETOSIS,
   MUSCLE_BANDS,
+  OMEGA3,
   OMEGA3_BANDS,
   OMEGA3_TARGET,
   RESERVES,
   RESERVE_BANDS,
+  RESERVE_CAP,
   SLEEP,
   SLEEP_BANDS,
   TRAINING,
@@ -122,6 +126,7 @@ import type {
 } from "./storeModels";
 import { isOneOf } from "./guards";
 import { NUTRIENT_KEYS } from "./nutrients";
+import { FORECAST_DAYS, halvingAhead, steadyAhead } from "./forecast";
 
 /** Days of history the weekly stores are built from (vitamin D needs ~2 months). */
 const STORE_DAYS = 120;
@@ -664,12 +669,14 @@ export interface BodySnapshot {
   /** The day's protein goal as a store, g. */
   protein: HourlyLevel & GoalStore;
   /** The week's cardio goal as a store, minutes; `series` is one a day. */
-  cardio: GoalStore & { series: number[] };
+  cardio: GoalStore & { series: number[]; ahead: number[] };
   creatine: {
     /** 0..1 of a full store. */
     fraction: number;
     /** Day by day, oldest first, STORE_SHOWN_DAYS long. */
     series: number[];
+    /** With no more creatine, a day at a time from tomorrow (lib/forecast.ts). */
+    ahead: number[];
     /** Average daily grams over the last 7 days. */
     avg7: number;
     /** Days to 90% at that pace; 0 = already there; null = never at this pace. */
@@ -690,6 +697,8 @@ export interface BodySnapshot {
     band: VitaminDBand;
     /** Estimated level day by day, oldest first, STORE_SHOWN_DAYS long. */
     series: number[];
+    /** With no more vitamin D taken, from tomorrow: the season's level and what's left of the rest. */
+    ahead: number[];
     /** nmol/L of that the logged intake accounts for. */
     contribution: number;
     /** The sun-and-season part on its own (with the test's shift). */
@@ -712,6 +721,8 @@ export interface BodySnapshot {
     index: number;
     band: Band;
     series: number[];
+    /** With no more EPA + DHA, from tomorrow. */
+    ahead: number[];
     /** Average daily g of EPA + DHA over the last 30 logged days. */
     avg30: number;
     test: LabTest | null;
@@ -726,6 +737,8 @@ export interface BodySnapshot {
     level: number;
     band: Band;
     series: number[];
+    /** With no more iron, from tomorrow. */
+    ahead: number[];
     /** Average daily mg of iron over the last 30 logged days. */
     avg30: number;
     test: LabTest | null;
@@ -738,6 +751,8 @@ export interface BodySnapshot {
     /** 0..1 of the most carnosine can rise. */
     fraction: number;
     series: number[];
+    /** With no more beta-alanine, from tomorrow. */
+    ahead: number[];
     avg7: number;
     lastDay: string | null;
   };
@@ -747,6 +762,8 @@ export interface BodySnapshot {
     fraction: number;
     band: Band;
     series: number[];
+    /** With none of it, from tomorrow. */
+    ahead: number[];
     /** Average daily amount over the last 30 logged days. */
     avg30: number;
     /** The same, counting only what gets in (B12 is capped by the gut). */
@@ -802,6 +819,10 @@ export interface BodySnapshot {
     band: Band | null;
     fitnessSeries: number[];
     fatigueSeries: number[];
+    /** Both with no more training, from tomorrow, and the model's ratio of them. */
+    fitnessAhead: number[];
+    fatigueAhead: number[];
+    ratioAhead: (number | null)[];
     /** Workouts in the last 7 days. */
     sessions7: number;
     /** Of the last 28 days' workouts: how many counted by Garmin's load. */
@@ -817,6 +838,8 @@ export interface BodySnapshot {
     band: Band;
     /** Debt after each of the last SLEEP_SHOWN_NIGHTS nights. */
     series: number[];
+    /** With no more nights synced, which only fade it, from tomorrow. */
+    ahead: number[];
     /** Average hours over the nights synced in the last 7. */
     avg7H: number | null;
     needH: number;
@@ -886,6 +909,7 @@ export function snapshotOf(
     creatine: {
       fraction: creatine.now,
       series: creatine.series.slice(-STORE_SHOWN_DAYS),
+      ahead: halvingAhead(creatine.now, CREATINE.halfLifeDays),
       avg7,
       daysToFull: creatineDaysTo(creatine.now, avg7, 0.9, profile.weightKg),
       belowWorkingOn:
@@ -908,6 +932,7 @@ export function snapshotOf(
         fraction,
         band: bandOf(RESERVE_BANDS, fraction),
         series: series.slice(-STORE_SHOWN_DAYS),
+        ahead: halvingAhead(fraction, def.halfLifeDays, Math.min(RESERVE_CAP, (def.effective?.(0) ?? 0) / def.ref)),
         avg30: meanLogged(days.slice(-30)),
         counted30: meanLogged(days.slice(-30).map((v) => (v == null ? v : (def.effective?.(v) ?? v)))),
       };
@@ -984,7 +1009,12 @@ function cardioOf(intake: Intake, profile: BodyProfile, atMs: number): BodySnaps
   const rate = { goal: profile.cardioTargetMin, periodMs: 7 * DAY_MS };
   const doses = intake.cardio.filter((d) => d.at <= atMs);
   const moments = Array.from({ length: CARDIO_SHOWN_DAYS + 1 }, (_, i) => atMs - (CARDIO_SHOWN_DAYS - i) * DAY_MS);
-  return { ...goalStoreOf(doses, rate, atMs), series: goalStoreAt(doses, rate, moments, storeStart(doses, atMs)) };
+  const store = goalStoreOf(doses, rate, atMs);
+  return {
+    ...store,
+    series: goalStoreAt(doses, rate, moments, storeStart(doses, atMs)),
+    ahead: steadyAhead(store.now, rate.goal / 7),
+  };
 }
 
 /** Nights of sleep debt shown. */
@@ -1011,6 +1041,7 @@ function omega3Of(intake: Intake, profile: BodyProfile, day: string): BodySnapsh
     index,
     band: bandOf(OMEGA3_BANDS, index),
     series,
+    ahead: halvingAhead(index, OMEGA3.halfLifeDays, Math.max(1, omega3Steady(0) + offset)),
     avg30,
     test,
     offset,
@@ -1032,6 +1063,8 @@ function ferritinOf(intake: Intake, profile: BodyProfile, day: string): BodySnap
     level,
     band: bandOf(FERRITIN_BANDS, level),
     series,
+    // Nothing absorbed, the daily loss goes on (ferritinSeries).
+    ahead: steadyAhead(level, FERRITIN.lossMgPerDay / FERRITIN.mgPerUgL, 1),
     avg30,
     test,
     settles: ferritinSteady(avg30),
@@ -1049,9 +1082,11 @@ function betaAlanineOf(intake: Intake, day: string): BodySnapshot["betaAlanine"]
       break;
     }
   }
+  const fraction = series[series.length - 1] ?? 0;
   return {
-    fraction: series[series.length - 1] ?? 0,
+    fraction,
     series: series.slice(-STORE_SHOWN_DAYS),
+    ahead: halvingAhead(fraction, BETA_ALANINE.halfLifeDays),
     avg7: days.slice(-7).reduce((a, b) => a + b, 0) / 7,
     lastDay,
   };
@@ -1185,6 +1220,7 @@ function trainingOf(intake: Intake, day: string, atMs: number): BodySnapshot["tr
   const days = daily(loads, day, STORE_DAYS);
   const series = trainingLoad(days);
   const last = series[series.length - 1] ?? { fitness: 0, fatigue: 0 };
+  const ahead = trainingLoad(Array.from({ length: FORECAST_DAYS }, () => 0), last);
   const modelRatio = last.fitness >= TRAINING.minFitness ? last.fatigue / last.fitness : null;
   const weekAgo = shiftDay(day, -6);
   const monthAgo = shiftDay(day, -27);
@@ -1212,6 +1248,9 @@ function trainingOf(intake: Intake, day: string, atMs: number): BodySnapshot["tr
     band: ratio == null ? null : bandOf(TRAINING_BANDS, ratio),
     fitnessSeries: series.slice(-STORE_SHOWN_DAYS).map((d) => d.fitness * TRAINING.weekly),
     fatigueSeries: series.slice(-STORE_SHOWN_DAYS).map((d) => d.fatigue * TRAINING.weekly),
+    fitnessAhead: ahead.map((d) => d.fitness * TRAINING.weekly),
+    fatigueAhead: ahead.map((d) => d.fatigue * TRAINING.weekly),
+    ratioAhead: ahead.map((d) => (d.fitness >= TRAINING.minFitness ? d.fatigue / d.fitness : null)),
     sessions7: intake.workouts.filter((w) => w.day >= weekAgo && w.day <= day && w.at <= atMs).length,
     garminCounted: recent.filter((w) => w.garminLoad != null).length,
     workouts28: recent.length,
@@ -1257,6 +1296,7 @@ function sleepOf(intake: Intake, profile: BodyProfile, day: string): BodySnapsho
     debtH,
     band: bandOf(SLEEP_BANDS, debtH),
     series: series.slice(-SLEEP_SHOWN_NIGHTS),
+    ahead: halvingAhead(debtH, SLEEP.halfLifeNights),
     avg7H: last7.length ? last7.reduce((a, b) => a + b, 0) / last7.length : null,
     needH: profile.sleepNeedH,
     nights14: nights.slice(-14).filter((h) => h != null).length,
@@ -1291,11 +1331,14 @@ function vitaminDOf(intake: Intake, profile: BodyProfile, day: string): BodySnap
   const keep = Math.pow(0.5, PROJECT_DAYS / VITAMIN_D.halfLifeDays);
   const cLater = contrib.now * keep + (1 - keep) * VITAMIN_D.nmolPerUgDaily * avg30;
   const projectedDay = shiftDay(day, PROJECT_DAYS);
+  const contribAhead = halvingAhead(contrib.now, VITAMIN_D.halfLifeDays);
+  const ahead = contribAhead.map((c, i) => levelOf(vitaminDBaseline(noonOf(shiftDay(day, i + 1))), c));
 
   return {
     level,
     band: vitaminDBand(level),
     series,
+    ahead,
     contribution: contrib.now,
     baseline: Math.max(0, baseNow + offset),
     avg30,
