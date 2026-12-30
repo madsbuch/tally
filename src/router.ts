@@ -17,7 +17,6 @@ export type Path =
   | `/entry/:kind/:id`
   | `/nutrients`
   | `/nutrients/progress`
-  | `/savings`
   | `/settings`
   | `/settings/ai`
   | `/settings/coach`

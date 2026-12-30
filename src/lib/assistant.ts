@@ -77,7 +77,7 @@ import {
   localStamp,
   parseLocalMoment,
 } from "./body";
-import { loadMovement, loadSavings } from "./savings";
+import { loadMovement } from "./movement";
 import { lastCupTonight } from "./bodyBedtime";
 import { GRAMS_PER_DRINK } from "./bodyModel";
 import { TRAINING } from "./storeModels";
@@ -1302,7 +1302,7 @@ export async function executeAssistantTool(
     const { snap: b, intake, profile } = await loadBodySnapshot(new Date(atMs));
     const cup = lastCupTonight(intake, profile, b.at);
     const week = b.calories;
-    const [savings, move] = await Promise.all([loadSavings(b.at), loadMovement(b.at)]);
+    const move = await loadMovement(b.at);
     const stamp = (ms: number | null) => (ms == null ? "not within 48 h" : localStamp(ms));
     return JSON.stringify({
       at: localStamp(b.at),
@@ -1449,19 +1449,6 @@ export async function executeAssistantTool(
         cardio: { min: round(b.cardio.now, 0), baseline_min: round(b.cardio.goal, 0) },
         strength: { sessions: round(move.strength.now, 1), baseline_sessions: move.strength.goal },
         steps: { steps: round(move.steps.now, 0), baseline_steps: move.steps.goal },
-        // Spec: SAV-8
-        savings: savings
-          ? compact({
-              what: "Their weight goal as calories saved: each day they closed as fully logged pays their metabolic rate less what they ate, each workout they claimed what it burned, and a claimed weigh-in what the scale was ahead by; weight gained is taken out again",
-              saved_kcal: round(savings.saved, 0),
-              goal_kcal: savings.goalKcal,
-              goal_kg: savings.plan.kg,
-              since: savings.plan.startDay,
-              taken_out_for_weight_gained_kcal: round(savings.dug, 0),
-              lost_on_scale_kg: round(savings.scaleKg[savings.scaleKg.length - 1] ?? null, 1),
-              days_closed: `${savings.days.filter((d) => d.closed).length} of ${savings.days.length}`,
-            })
-          : undefined,
       },
       weight_kg_used: b.profile.weightKnown ? round(b.profile.weightKg, 1) : `${b.profile.weightKg} (assumed; none synced)`,
     });

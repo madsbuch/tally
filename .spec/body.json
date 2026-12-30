@@ -121,6 +121,15 @@
       "requirements": [
         "#BODY-28"
       ]
+    },
+    {
+      "id": "US-25",
+      "as": "someone who walks and lifts as well as doing cardio",
+      "want": "steps and strength sessions to count towards goals of their own",
+      "soThat": "long walks count for something without standing in for cardio",
+      "requirements": [
+        "#SAV-7"
+      ]
     }
   ],
   "requirements": [
@@ -425,6 +434,19 @@
         }
       ],
       "version": 2
+    },
+    {
+      "id": "SAV-7",
+      "text": "Strength and steps are stores like cardio, shown next to it on the Body tab: strength is filled by sessions, `savings.strength-sessions` a week whatever their length, and steps by every step the watch counts, `savings.steps` a day.",
+      "version": 2,
+      "history": [
+        {
+          "version": 1,
+          "text": "Strength and steps are stores like cardio, shown next to it on the Body tab: strength is filled by sessions, `savings.strength-sessions` a week whatever their length, and steps by every step the watch counts, `savings.steps` a day. Neither pays calories into the savings by itself.",
+          "reason": "The savings are gone, so there is nothing for them to pay into.",
+          "date": "2026-12-30"
+        }
+      ]
     }
   ],
   "related": [
@@ -542,6 +564,18 @@
         "reason": "The user has the Incomplete tracking switch for this; the app shouldn't guess on top of it.",
         "date": "2026-12-28"
       }
+    },
+    {
+      "id": "savings.strength-sessions",
+      "type": "number",
+      "value": 2,
+      "unit": "sessions a week"
+    },
+    {
+      "id": "savings.steps",
+      "type": "number",
+      "value": 8000,
+      "unit": "steps a day"
     }
   ]
 }

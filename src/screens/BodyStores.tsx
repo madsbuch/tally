@@ -26,8 +26,8 @@ import {
   LOAD_FOCUS,
 } from "../lib/storeModels";
 import { CARDIO_MIN_AVG_HR } from "../lib/exerciseGoals";
-import { STEPS_DAILY, STORE_DAYS_SHOWN, STRENGTH_WEEKLY_SESSIONS } from "../lib/savings";
-import type { FilledStore } from "../lib/savings";
+import { STEPS_DAILY, STORE_DAYS_SHOWN, STRENGTH_WEEKLY_SESSIONS } from "../lib/movement";
+import type { FilledStore } from "../lib/movement";
 import { formatAmount } from "../lib/nutrients";
 import { useGo } from "../lib/navigation";
 import InfoButton from "../components/InfoButton";

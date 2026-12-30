@@ -823,26 +823,6 @@ export const RecapSeenSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
 });
 
-const LocalDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-
-/** The savings goal (see lib/savings.ts). Ours, so strict: throws on corruption rather than starting over. */
-const SavingsPlanSchema = z.object({
-  kg: z.number().positive(),
-  startDay: LocalDay,
-  /** Days said to be fully logged, when that was said, and the metabolic rate they were closed at. */
-  closed: z.array(z.object({ day: LocalDay, at: z.string(), rate: z.number().positive() })),
-  /** Ids of the workouts claimed. */
-  claimed: z.array(z.string()),
-  /** Weigh-ins claimed: what the scale was ahead of the savings by, kcal. */
-  weighIns: z.array(z.object({ day: LocalDay, kcal: z.number().positive() })),
-});
-export type SavingsPlan = z.infer<typeof SavingsPlanSchema>;
-
-/** Null when no goal is set. */
-export function parseSavingsPlan(raw: string | null): SavingsPlan | null {
-  return raw == null || raw === "" ? null : SavingsPlanSchema.parse(parseJson(raw));
-}
-
 /** Streak-freeze bookkeeping (see lib/streak.ts). Tolerant: junk fields reset. */
 export const StreakStateSchema = z.object({
   /**

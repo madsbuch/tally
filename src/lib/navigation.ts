@@ -36,7 +36,6 @@ import { parseRowId } from "./ids";
 export const TAB_ROOTS = [
   "/",
   "/nutrients",
-  "/savings",
   "/body",
   "/assistant",
   "/settings",
@@ -201,7 +200,6 @@ export function placeName(path: string): string {
   }
   if (first === "nutrients") return second === "progress" ? "Progress" : "Summary";
   if (first === "body") return "Body";
-  if (first === "savings") return "Savings";
   if (first === "settings") {
     if (second === "sync") return "Sync";
     if (second === "costs") return "Costs";

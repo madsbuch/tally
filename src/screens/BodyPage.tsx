@@ -74,8 +74,8 @@ import AskCoach from "../components/AskCoach";
 import { lastCupTonight } from "../lib/bodyBedtime";
 import type { LastCup } from "../lib/bodyBedtime";
 import { nightPatterns } from "../lib/bodyNights";
-import { loadMovement } from "../lib/savings";
-import type { MovementStores } from "../lib/savings";
+import { loadMovement } from "../lib/movement";
+import type { MovementStores } from "../lib/movement";
 import { DIARY_TABLES, onTablesChanged } from "../lib/live";
 
 const WORKING_PCT = Math.round(CREATINE_WORKING * 100);

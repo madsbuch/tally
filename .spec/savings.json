@@ -2,6 +2,10 @@
   "$schema": "https://raw.githubusercontent.com/madsbuch/better-github/main/schema/spec.schema.json",
   "title": "Savings",
   "summary": "The weight to lose as a savings account that only well-kept days pay into.",
+  "deprecation": {
+    "reason": "The Savings page didn't make sense to the user.",
+    "date": "2026-12-30"
+  },
   "stories": [
     {
       "id": "US-23",
@@ -25,15 +29,6 @@
         "#SAV-4",
         "#SAV-10",
         "#SAV-11"
-      ]
-    },
-    {
-      "id": "US-25",
-      "as": "someone who walks and lifts as well as doing cardio",
-      "want": "steps and strength sessions to count towards goals of their own",
-      "soThat": "long walks count for something without standing in for cardio",
-      "requirements": [
-        "#SAV-7"
       ]
     },
     {
@@ -97,10 +92,6 @@
       }
     },
     {
-      "id": "SAV-7",
-      "text": "Strength and steps are stores like cardio, shown next to it on the Body tab: strength is filled by sessions, `savings.strength-sessions` a week whatever their length, and steps by every step the watch counts, `savings.steps` a day. Neither pays calories into the savings by itself."
-    },
-    {
       "id": "SAV-8",
       "text": "The coach can read the savings, the goal, the scale's figure and how many days were closed, as shown, and treats them like the Body tab's charts.",
       "related": [
@@ -152,18 +143,6 @@
       "type": "number",
       "value": 1000,
       "unit": "kcal"
-    },
-    {
-      "id": "savings.strength-sessions",
-      "type": "number",
-      "value": 2,
-      "unit": "sessions a week"
-    },
-    {
-      "id": "savings.steps",
-      "type": "number",
-      "value": 8000,
-      "unit": "steps a day"
     },
     {
       "id": "savings.coin",

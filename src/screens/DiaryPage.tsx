@@ -94,7 +94,6 @@ import {
   loadGoalSettings,
 } from "../lib/goals";
 import type { DayGoal, PeriodGoal } from "../lib/goals";
-import { dayClosing, setDayClosed } from "../lib/savings";
 import { CARDIO_MIN_AVG_HR } from "../lib/exerciseGoals";
 import BackupReminder from "../components/BackupReminder";
 import { confirmAction } from "../lib/confirm";
@@ -917,8 +916,6 @@ export default function DiaryPage() {
   /** The day's "Incomplete tracking" mark. */
   const [incomplete, setIncomplete] = useState(false);
   const [incompleteSaving, setIncompleteSaving] = useState(false);
-  /** The day's "Closed out" line; null while it's open. */
-  const [closing, setClosing] = useState<{ at: string; paid: number } | null>(null);
   const [glucoseUnit, setGlucoseUnit] = useState<GlucoseUnit>("mmol");
   const [sleep, setSleep] = useState<SleepSession[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -1042,9 +1039,8 @@ export default function DiaryPage() {
       getGlucoseUnit().catch((): GlucoseUnit => "mmol"),
       listPerformanceLogsForRange(day, day).catch((): PerformanceLog[] => []),
       isDayIncomplete(day).catch(() => false),
-      dayClosing(day).catch(() => null),
     ])
-      .then(([e, w, s, c, sl, st, br, gu, pl, inc, cl]) => {
+      .then(([e, w, s, c, sl, st, br, gu, pl, inc]) => {
         if (!alive) return;
         shownDayRef.current = day;
         setEntries(e);
@@ -1057,7 +1053,6 @@ export default function DiaryPage() {
         setGlucoseUnit(gu);
         setPerfLogs(pl);
         setIncomplete(inc);
-        setClosing(cl);
       })
       .catch((err) => {
         if (alive) setLoadError(errMsg(err));
@@ -1585,32 +1580,7 @@ export default function DiaryPage() {
           )}
 
           <div className="section-title">Timeline</div>
-          {/* Spec: SAV-3 */}
-          {closing && (
-            <div className="list-row closing-row">
-              <GlyphThumb glyph="🪙" />
-              <div className="row-main">
-                <div className="row-title">Closed out</div>
-                <div className="row-sub">
-                  {todayStr(new Date(closing.at)) === day ? `${timeOf(closing.at, null)} · ` : ""}
-                  {Math.abs(Math.round(closing.paid)).toLocaleString()} kcal {closing.paid < 0 ? "from" : "into"} savings
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                aria-label="Delete, and open the day again"
-                onClick={() => {
-                  setDayClosed(day, false)
-                    .then(() => setClosing(null))
-                    .catch((err: unknown) => setLoadError(errMsg(err)));
-                }}
-              >
-                ✕
-              </button>
-            </div>
-          )}
-          {timeline.length === 0 ? (closing ? null : (
+          {timeline.length === 0 ? (
             <div className="empty">
               <div className="empty-icon">🌿</div>
               Nothing logged {isToday ? "yet today" : "this day"}.
@@ -1618,7 +1588,7 @@ export default function DiaryPage() {
                 Snap a photo or jot a note with ＋ Add below.
               </div>
             </div>
-          )) : (
+          ) : (
             <div className="list">
               {timeline.map((item) => {
                 if (item.kind === "sleep") {
@@ -1937,12 +1907,8 @@ export default function DiaryPage() {
             onClick={() => {
               const next = !incomplete;
               setIncompleteSaving(true);
-              (next && closing ? setDayClosed(day, false) : Promise.resolve())
-                .then(() => setDayIncomplete(day, next))
-                .then(() => {
-                  setIncomplete(next);
-                  if (next) setClosing(null);
-                })
+              setDayIncomplete(day, next)
+                .then(() => setIncomplete(next))
                 .catch((err: unknown) => setLoadError(errMsg(err)))
                 .finally(() => setIncompleteSaving(false));
             }}
