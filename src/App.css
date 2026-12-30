@@ -3301,41 +3301,47 @@ textarea.manual-editor {
   border: 0;
 }
 
-/* How a store is spent, under its title, and its forecast ------------------ */
+/* How a store is spent, under its title, and its forecast: faint, out of the way. */
 
 .spend-line,
-.forecast-line {
+.forecast-line,
+.pace-line {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin: -2px 0 6px;
-  font-size: 12px;
-  color: var(--muted);
+  gap: 6px;
+  margin: -3px 0 4px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--faint);
 }
 
-.forecast-line {
-  margin-top: -2px;
+button.spend-line {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--faint);
+  text-align: left;
+  cursor: pointer;
 }
 
-.forecast-line .spend-shape path {
-  stroke-dasharray: 3 3;
-}
-
-.multi-spark-below {
-  justify-content: center;
+.pace-line {
+  padding-left: 25px;
 }
 
 .spend-shape {
   flex: none;
-  width: 22px;
-  height: 13px;
+  width: 19px;
+  height: 11px;
   overflow: visible;
+  opacity: 0.8;
 }
 
 .spend-shape path {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -3345,6 +3351,79 @@ textarea.manual-editor {
   stroke-width: 1;
   stroke-dasharray: 2 2;
   opacity: 0.6;
+}
+
+.forecast-line .spend-shape path,
+.spend-shape path.spend-dashed {
+  stroke-dasharray: 3 3;
+}
+
+.multi-spark-below {
+  justify-content: center;
+}
+
+.spend-guide {
+  margin: 0 0 10px;
+}
+
+.spend-guide-head {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.spend-guide-body {
+  padding: 4px 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.spend-group {
+  scroll-margin-top: 12px;
+}
+
+.spend-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+
+.spend-group p {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.spend-group dl {
+  margin: 0;
+}
+
+.spend-group dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+  font-size: 12.5px;
+}
+
+.spend-group dt {
+  color: var(--text);
+}
+
+.spend-group dd {
+  margin: 0;
+  color: var(--muted);
+  text-align: right;
 }
 
 .store-spark polyline.spark-ahead {

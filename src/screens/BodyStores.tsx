@@ -190,7 +190,7 @@ export function ProteinCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <Spend shape="steady">{goal} g a day, steady</Spend>
+      <Spend shape="steady">{goal} g a day</Spend>
       {empty != null && (
         <Forecast>
           Nothing more: {under != null && `under baseline ${atTime(under, snap.at)} · `}
@@ -249,7 +249,7 @@ export function CardioCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <Spend shape="steady">{goal} min a week, steady</Spend>
+      <Spend shape="steady">{goal} min a week</Spend>
       {forecast && <Forecast>{forecast}</Forecast>}
       <StoreBar
         fraction={c.now / (c.goal * GOAL_STORE_ROOM)}
@@ -329,7 +329,7 @@ export function StrengthCard({ store }: { store: FilledStore }) {
       color="var(--series-3)"
       unit="sessions"
       text={`Strength sessions, ${STRENGTH_WEEKLY_SESSIONS} a week. Each one counts the same, however long it took.`}
-      spend={`${STRENGTH_WEEKLY_SESSIONS} sessions a week, steady`}
+      spend={`${STRENGTH_WEEKLY_SESSIONS} sessions a week`}
     />
   );
 }
@@ -342,7 +342,7 @@ export function StepsCard({ store }: { store: FilledStore }) {
       color="var(--series-1)"
       unit="steps"
       text={`Every step your watch counts, ${STEPS_DAILY.toLocaleString()} a day. Long walks fill it, recorded as a workout or not.`}
-      spend={`${STEPS_DAILY.toLocaleString()} steps a day, steady`}
+      spend={`${STEPS_DAILY.toLocaleString()} steps a day`}
     />
   );
 }
@@ -431,12 +431,12 @@ export function Omega3Card({ snap }: { snap: Snap }) {
         }
       />
       <Spend shape="toward">
-        Halves every {OMEGA3.halfLifeDays} days toward {floor.toFixed(1)}%
+        Halves every {OMEGA3.halfLifeDays} days, toward {floor.toFixed(1)}%
       </Spend>
       <OptionalForecast
         text={nothingMore(o.index, o.ahead, nextLine(o.index, [[OMEGA3_TARGET, `${OMEGA3_TARGET}%`], [4, "4%"]]))}
       />
-      {pace && <div className="muted small level-caption">{pace}</div>}
+      {pace && <div className="pace-line">{pace}</div>}
       <Status label={o.band.label} tone={o.band.tone} />
       <BandGauge
         ahead={o.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
@@ -502,9 +502,9 @@ export function FerritinCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <Spend shape="steady">{FERRITIN.lossMgPerDay} mg of iron a day, steady</Spend>
+      <Spend shape="steady">{FERRITIN.lossMgPerDay} mg of iron a day</Spend>
       <OptionalForecast text={nothingMore(f.level, f.ahead, nextLine(f.level, [[50, "50"], [30, "30"]]))} />
-      {pace && <div className="muted small level-caption">{pace}</div>}
+      {pace && <div className="pace-line">{pace}</div>}
       <Status label={f.band.label} tone={f.band.tone} />
       <BandGauge
         ahead={f.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
@@ -636,7 +636,7 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         unit="% liver"
         info={<GlycogenInfo snap={snap} />}
       />
-      <Spend shape="halving">~{GLYCOGEN.demandGPerH} g an hour, less as it empties</Spend>
+      <Spend shape="halving">~{GLYCOGEN.demandGPerH} g an hour, slowing</Spend>
       <OptionalForecast text={forecast} />
       {caption && <div className="muted small level-caption">{caption}</div>}
       <LevelCurve

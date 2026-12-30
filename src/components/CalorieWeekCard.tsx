@@ -204,7 +204,7 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
           </>
         }
       />
-      {week && <Spend shape="steady">{target} kcal a day, steady</Spend>}
+      {week && <Spend shape="steady">{target} kcal a day</Spend>}
       {week && today ? (
         <>
           <Forecast>{tonightWords(week, snap.at)}</Forecast>

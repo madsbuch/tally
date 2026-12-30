@@ -2,7 +2,7 @@
  * The Body tab's drawing kit: hourly curves, store bars, banded gauges and
  * the small pickers inside info sheets. Shared by BodyPage and BodyStores.
  */
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { STORE_SHOWN_DAYS } from "../lib/body";
 import type { HourlyLevel } from "../lib/body";
@@ -91,16 +91,37 @@ const SPEND_PATH: Record<SpendShape, string> = {
   used: "M2,2H8V6H14V10H22",
 };
 
-/** The line under a store's title that says how it's spent: a small drawing of the shape, and the rate in words. */
-export function Spend({ shape, children }: { shape: SpendShape; children: ReactNode }) {
+/** Opens the section that explains a shape (SpendGuide); null where there's none. */
+export const SpendGuideContext = createContext<((shape: SpendShape) => void) | null>(null);
+
+/** A shape, small. */
+export function SpendShapeIcon({ shape }: { shape: SpendShape }) {
   return (
-    <div className="spend-line">
-      <svg className="spend-shape" viewBox="0 0 24 14" aria-hidden>
-        {shape === "toward" && <line x1={2} x2={22} y1={11.5} y2={11.5} className="spend-floor" />}
-        <path d={SPEND_PATH[shape]} />
-      </svg>
+    <svg className="spend-shape" viewBox="0 0 24 14" aria-hidden>
+      {shape === "toward" && <line x1={2} x2={22} y1={11.5} y2={11.5} className="spend-floor" />}
+      <path d={SPEND_PATH[shape]} />
+    </svg>
+  );
+}
+
+/**
+ * Under a store's title, faint: how it's spent, as the shape and its rate.
+ * Tapping it opens the explanation of that shape.
+ */
+export function Spend({ shape, children }: { shape: SpendShape; children: ReactNode }) {
+  const open = useContext(SpendGuideContext);
+  const body = (
+    <>
+      <SpendShapeIcon shape={shape} />
       <span>{children}</span>
-    </div>
+    </>
+  );
+  return open ? (
+    <button type="button" className="spend-line" onClick={() => open(shape)}>
+      {body}
+    </button>
+  ) : (
+    <div className="spend-line">{body}</div>
   );
 }
 

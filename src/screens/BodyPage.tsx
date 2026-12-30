@@ -50,6 +50,7 @@ import {
   LevelCurve,
   SegPicker,
   Spend,
+  SpendGuideContext,
   StoreBar,
   TONE_COLOR,
   clock,
@@ -76,6 +77,8 @@ import {
   TrainingCard,
 } from "./BodyStores";
 import FastingSection from "./FastingSection";
+import SpendGuide from "../components/SpendGuide";
+import type { SpendShape } from "../components/BodyCharts";
 import NightsCard from "../components/NightsCard";
 import CalorieWeekCard from "../components/CalorieWeekCard";
 import AskCoach from "../components/AskCoach";
@@ -134,6 +137,14 @@ export default function BodyPage() {
   const [profile, setProfile] = useState<BodyProfile | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [move, setMove] = useState<MovementStores | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  // A card's rate opens the guide at its shape.
+  const openGuide = useCallback((shape: SpendShape) => {
+    setGuideOpen(true);
+    requestAnimationFrame(() =>
+      document.getElementById(`spend-${shape}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  }, []);
 
   const load = useCallback(async () => {
     const today = todayStr();
@@ -184,11 +195,13 @@ export default function BodyPage() {
   }
 
   return (
+    <SpendGuideContext.Provider value={openGuide}>
     <div className="page">
       <header className="page-header">
         <h1 className="page-title">Body</h1>
         <span className="page-sub">What&apos;s in you right now</span>
       </header>
+      {snap && <SpendGuide snap={snap} open={guideOpen} onToggle={() => setGuideOpen((o) => !o)} />}
 
       {!snap ? (
         <div className="empty" style={{ display: "flex", justifyContent: "center" }}>
@@ -285,7 +298,7 @@ export default function BodyPage() {
                 <span className="level-unit"> drinks</span>
               </div>
             </div>
-            <Spend shape="steady">{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour, steady</Spend>
+            <Spend shape="steady">{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour</Spend>
             {snap.alcohol.now >= 0.1 && (
               <Forecast>
                 Nothing more: cleared{" "}
@@ -354,7 +367,7 @@ export default function BodyPage() {
             />
             {snap.creatine.lastDay != null && snap.creatine.fraction < CREATINE_WORKING && (
               // Spec: BODY-31
-              <div className="muted small level-caption">
+              <div className="pace-line">
                 At 5 g a day: over {WORKING_PCT}% in {snap.creatine.daysToWorking} days
               </div>
             )}
@@ -419,11 +432,11 @@ export default function BodyPage() {
                 <span className="level-unit"> nmol/L</span>
               </div>
             </div>
-            <Spend shape="toward">Halves every {VITAMIN_D.halfLifeDays} days toward the season&apos;s level</Spend>
+            <Spend shape="toward">Halves every {VITAMIN_D.halfLifeDays} days, toward the season</Spend>
             <OptionalForecast text={vitaminDForecast(snap.vitaminD)} />
             {snap.vitaminD.avg30 >= 0.1 && (
               // Spec: BODY-31
-              <div className="muted small level-caption">
+              <div className="pace-line">
                 At {snap.vitaminD.avg30.toFixed(1)} µg a day: ~{Math.round(snap.vitaminD.projected)} by{" "}
                 {shortDay(snap.vitaminD.projectedDay)}
               </div>
@@ -473,5 +486,6 @@ export default function BodyPage() {
 
       <FastingSection />
     </div>
+    </SpendGuideContext.Provider>
   );
 }
