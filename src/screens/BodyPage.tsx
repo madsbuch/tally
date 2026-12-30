@@ -272,18 +272,15 @@ export default function BodyPage() {
               </div>
             </div>
             <More shape="steady" rate={<>{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour</>}>
-            {snap.alcohol.now >= 0.1 && (
+            {snap.alcohol.now >= 0.1 ? (
               <Forecast>
                 Left alone: cleared{" "}
                 {snap.alcohol.goneAt == null ? "in over two days" : atTime(snap.alcohol.goneAt, now)}
               </Forecast>
+            ) : (
+              <div className="pace-line">{snap.alcohol.doses.length === 0 ? "None in your body." : "Cleared."}</div>
             )}
             </More>
-            {snap.alcohol.now < 0.1 && (
-              <div className="muted small level-caption">
-                {snap.alcohol.doses.length === 0 ? "None in your body." : "Cleared."}
-              </div>
-            )}
             {(snap.alcohol.doses.length > 0 || snap.alcohol.now >= 0.1) && (
               <LevelCurve
                 level={snap.alcohol}
@@ -399,13 +396,16 @@ export default function BodyPage() {
                   )}
                 </InfoButton>
               </div>
-              <div className="level-value">
+              <div className="level-value" style={{ color: TONE_COLOR[snap.vitaminD.band.tone] }}>
                 {snap.vitaminD.test ? "" : "~"}
                 {Math.round(snap.vitaminD.level)}
                 <span className="level-unit"> nmol/L</span>
               </div>
             </div>
             <More shape="toward" rate={<>Halves every {VITAMIN_D.halfLifeDays} days</>}>
+            <div className="store-status" style={{ color: TONE_COLOR[snap.vitaminD.band.tone] }}>
+              {snap.vitaminD.band.label}
+            </div>
             <OptionalForecast text={vitaminDForecast(snap.vitaminD)} />
             {snap.vitaminD.avg30 >= 0.1 && (
               // Spec: BODY-31
@@ -415,16 +415,13 @@ export default function BodyPage() {
               </div>
             )}
             </More>
-            <div className="store-status" style={{ color: TONE_COLOR[snap.vitaminD.band.tone] }}>
-              {snap.vitaminD.band.label}
-            </div>
             <BandGauge
               value={snap.vitaminD.level}
               scaleMax={150}
               read={(v) => `${Math.round(v)} nmol/L`}
               bands={VITAMIN_D_BANDS}
               ticks={[30, VITAMIN_D_ENOUGH, VITAMIN_D_TARGET]}
-              lines={[VITAMIN_D_ENOUGH, VITAMIN_D_TARGET]}
+              lines={[VITAMIN_D_ENOUGH]}
               series={snap.vitaminD.series}
               ahead={snap.vitaminD.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
               band={snap.vitaminD.band}

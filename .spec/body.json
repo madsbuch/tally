@@ -470,8 +470,8 @@
     },
     {
       "id": "BODY-29",
-      "version": 4,
-      "text": "Every card on the Body tab for something that fills and drains shows how it is spent: its rate, in a short line, beside a small drawing of the shape (steady, halving, halving toward a floor, or spent only by use). The card's forecasts (`#BODY-30`, `#BODY-31`) are behind that line: tapping it shows them, tapping again hides them.",
+      "version": 5,
+      "text": "Every card on the Body tab for something that fills and drains shows how it is spent: its rate, in a short line, beside a small drawing of the shape (steady, halving, halving toward a floor, or spent only by use). Nothing else in words sits under it: the card's forecasts (`#BODY-30`, `#BODY-31`), its status and its other readings are behind that line, shown when it's tapped and hidden when tapped again. Where a card has a status, its reading takes the status's colour.",
       "history": [
         {
           "version": 1,
@@ -489,6 +489,12 @@
           "version": 3,
           "text": "Every card on the Body tab for something that fills and drains shows a small drawing of how it is spent: steady, halving, halving toward a floor, or spent only by use. Tapping it shows the rate and the forecasts (`#BODY-30`, `#BODY-31`) in a line each; tapping again hides them.",
           "reason": "A drawing alone said nothing: the rate should show, with only the forecasts behind a tap.",
+          "date": "2026-12-30"
+        },
+        {
+          "version": 4,
+          "text": "Every card on the Body tab for something that fills and drains shows how it is spent: its rate, in a short line, beside a small drawing of the shape (steady, halving, halving toward a floor, or spent only by use). The card's forecasts (`#BODY-30`, `#BODY-31`) are behind that line: tapping it shows them, tapping again hides them.",
+          "reason": "The status and readings under the rate were still lines of text the user didn't want until they tapped.",
           "date": "2026-12-30"
         }
       ]

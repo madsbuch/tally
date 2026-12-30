@@ -3455,6 +3455,11 @@ textarea.manual-editor {
   border-left: 2px solid var(--border);
 }
 
+.more-panel .store-status {
+  margin: 0;
+  font-size: 12px;
+}
+
 .more-panel .forecast-line,
 .more-panel .pace-line,
 .more-panel .spend-line {

@@ -63,11 +63,14 @@ export function Head({
   info,
   value,
   unit,
+  tone,
 }: {
   title: string;
   info: ReactNode;
   value: ReactNode;
   unit: string;
+  /** Colours the reading by how it stands, in place of a label under it. */
+  tone?: keyof typeof TONE_COLOR | undefined;
 }) {
   return (
     <div className="level-head">
@@ -75,7 +78,7 @@ export function Head({
         {title}
         <InfoButton title={title.replace(/^\S+\s/, "")}>{info}</InfoButton>
       </div>
-      <div className="level-value">
+      <div className="level-value" style={tone ? { color: TONE_COLOR[tone] } : undefined}>
         {value}
         <span className="level-unit">{unit}</span>
       </div>
@@ -406,6 +409,7 @@ export function Omega3Card({ snap }: { snap: Snap }) {
         title="🐟 Omega-3 index"
         value={`${o.test ? "" : "~"}${o.index.toFixed(1)}`}
         unit="%"
+        tone={o.band.tone}
         info={
           <>
             <p>
@@ -436,12 +440,12 @@ export function Omega3Card({ snap }: { snap: Snap }) {
         }
       />
       <More shape="toward" rate={<>Halves every {OMEGA3.halfLifeDays} days, toward {floor.toFixed(1)}%</>}>
+        <Status label={o.band.label} tone={o.band.tone} />
         <OptionalForecast
           text={nothingMore(o.index, o.ahead, nextLine(o.index, [[OMEGA3_TARGET, `${OMEGA3_TARGET}%`], [4, "4%"]]))}
         />
         {pace && <div className="pace-line">{pace}</div>}
       </More>
-      <Status label={o.band.label} tone={o.band.tone} />
       <BandGauge
         ahead={o.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
         value={o.index}
@@ -476,6 +480,7 @@ export function FerritinCard({ snap }: { snap: Snap }) {
         title="🩸 Ferritin"
         value={`${f.test ? "" : "~"}${Math.round(f.level)}`}
         unit=" µg/L"
+        tone={f.band.tone}
         info={
           <>
             <p>
@@ -507,10 +512,10 @@ export function FerritinCard({ snap }: { snap: Snap }) {
         }
       />
       <More shape="steady" rate={<>{FERRITIN.lossMgPerDay} mg of iron a day</>}>
+        <Status label={f.band.label} tone={f.band.tone} />
         <OptionalForecast text={nothingMore(f.level, f.ahead, nextLine(f.level, [[50, "50"], [30, "30"]]))} />
         {pace && <div className="pace-line">{pace}</div>}
       </More>
-      <Status label={f.band.label} tone={f.band.tone} />
       <BandGauge
         ahead={f.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
         value={f.level}
@@ -518,7 +523,7 @@ export function FerritinCard({ snap }: { snap: Snap }) {
         read={(v) => `${Math.round(v)} µg/L`}
         bands={FERRITIN_BANDS}
         ticks={[30, 50, 200]}
-        lines={[30, 50]}
+        lines={[50]}
         series={f.series}
         band={f.band}
       />
@@ -647,8 +652,8 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
       />
       <More shape="halving" rate={<>~{GLYCOGEN.demandGPerH} g an hour, slowing</>}>
         <OptionalForecast text={forecast} />
+        {caption && <div className="pace-line">{caption}</div>}
       </More>
-      {caption && <div className="muted small level-caption">{caption}</div>}
       <LevelCurve
         level={g.curve}
         now={now}
@@ -914,6 +919,7 @@ export function TrainingCard({ snap }: { snap: Snap }) {
         title="🏃 Training load"
         value={t.ratio == null ? "–" : t.ratio.toFixed(2)}
         unit=" ratio"
+        tone={t.band?.tone}
         info={
           <>
             <p>
@@ -946,17 +952,17 @@ export function TrainingCard({ snap }: { snap: Snap }) {
       />
       <More shape="halving" rate={<>Chronic halves in {Math.round(TRAINING.fitnessDays * Math.LN2)} days, acute in{" "}
           {Math.round(TRAINING.fatigueDays * Math.LN2)}</>}>
+        {t.band ? (
+          <Status label={t.band.label} tone={t.band.tone} extra={`${t.sessions7} workout${t.sessions7 === 1 ? "" : "s"} this week`} />
+        ) : null}
+        <div className="pace-line">
+          {t.ratio == null
+            ? "Not enough training yet for a ratio."
+            : `Acute ${Math.round(acute)} · chronic ${Math.round(chronic)}${fromGarmin ? " (Garmin)" : ""}`}
+        </div>
+        {garminBits.length > 0 && <div className="pace-line">Garmin: {garminBits.join(" · ")}</div>}
         {easing != null && <Forecast>Left alone: under {EASING_RATIO} {onDay(easing)}</Forecast>}
       </More>
-      {t.band ? (
-        <Status label={t.band.label} tone={t.band.tone} extra={`${t.sessions7} workout${t.sessions7 === 1 ? "" : "s"} this week`} />
-      ) : null}
-      <div className="muted small level-caption">
-        {t.ratio == null
-          ? "Not enough training yet for a ratio."
-          : `Acute ${Math.round(acute)} · chronic ${Math.round(chronic)}${fromGarmin ? " (Garmin)" : ""}`}
-        {garminBits.length > 0 && <span style={{ display: "block" }}>Garmin: {garminBits.join(" · ")}</span>}
-      </div>
       <MultiSpark
         read={(v) => String(Math.round(v))}
         since="60 days ago"
@@ -1072,6 +1078,7 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
         title="😴 Sleep debt"
         value={s.debtH.toFixed(1)}
         unit=" h"
+        tone={s.band.tone}
         info={
           <>
             <p>
@@ -1090,16 +1097,16 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
         }
       />
       <More shape="halving" rate={<>Halves every {SLEEP.halfLifeNights} nights</>}>
+        <Status label={s.band.label} tone={s.band.tone} />
+        <div className="pace-line">
+          {s.nights14 === 0
+            ? "No sleep synced in two weeks."
+            : s.avg7H == null
+              ? "No nights synced this week."
+              : `${hm(s.avg7H)} a night this week, need ${s.needH} h`}
+        </div>
         <OptionalForecast text={nothingMore(s.debtH, s.ahead, [[3, "3 h"]])} />
       </More>
-      <Status label={s.band.label} tone={s.band.tone} />
-      <div className="muted small level-caption">
-        {s.nights14 === 0
-          ? "No sleep synced in two weeks."
-          : s.avg7H == null
-            ? "No nights synced this week."
-            : `${hm(s.avg7H)} a night this week, need ${s.needH} h`}
-      </div>
       <BandGauge
         value={s.debtH}
         scaleMax={15}
