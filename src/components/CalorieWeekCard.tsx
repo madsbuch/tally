@@ -8,7 +8,7 @@ import { CALORIE_WINDOW_DAYS, startOf } from "../lib/calorieWeek";
 import type { CalorieWeek } from "../lib/calorieWeek";
 import { useGo } from "../lib/navigation";
 import { readLine } from "../lib/chartRead";
-import { Forecast, More, SegPicker, Spend, atTime, clock, dayLabel } from "./BodyCharts";
+import { Forecast, More, SegPicker, atTime, clock, dayLabel } from "./BodyCharts";
 import ChartProbe from "./ChartProbe";
 import { Head } from "../screens/BodyStores";
 
@@ -205,8 +205,7 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
         }
       />
       {week && today && (
-        <More shape="steady">
-          <Spend shape="steady">{target} kcal a day</Spend>
+        <More shape="steady" rate={<>{target} kcal a day</>}>
           <Forecast>{tonightWords(week, snap.at)}</Forecast>
         </More>
       )}

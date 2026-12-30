@@ -113,28 +113,27 @@ export function Spend({ shape, children }: { shape: SpendShape; children: ReactN
 
 // Spec: BODY-29
 /**
- * Under a store's title: only the drawing of its shape, until tapped; then
- * what's inside (its rate and forecasts), until tapped again.
+ * Under a store's title: how it's spent (the shape and its rate), always.
+ * The forecasts sit behind it: tapping the line shows them, tapping again hides them.
  */
-export function More({ shape, children }: { shape: SpendShape; children: ReactNode }) {
+export function More({ shape, rate, children }: { shape: SpendShape; rate: ReactNode; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const toggle = () => setOpen((o) => !o);
+  const line = (
+    <>
+      <SpendShapeIcon shape={shape} />
+      <span>{rate}</span>
+    </>
+  );
+  if (children == null || children === false) return <div className="spend-line">{line}</div>;
   return (
-    <div
-      className="more"
-      role="button"
-      tabIndex={0}
-      aria-expanded={open}
-      aria-label="How it's spent and where it's going"
-      onClick={toggle}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          toggle();
-        }
-      }}
-    >
-      {open ? children : <SpendShapeIcon shape={shape} />}
+    <div className="more">
+      <button type="button" className="spend-line more-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {line}
+        <span className="more-chevron" aria-hidden>
+          {open ? "▾" : "▸"}
+        </span>
+      </button>
+      {open && children}
     </div>
   );
 }

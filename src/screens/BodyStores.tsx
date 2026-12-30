@@ -191,8 +191,7 @@ export function ProteinCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <More shape="steady">
-        <Spend shape="steady">{goal} g a day</Spend>
+      <More shape="steady" rate={<>{goal} g a day</>}>
         {empty != null && (
           <Forecast>
             Left alone: {under != null && `under baseline ${atTime(under, snap.at)} · `}
@@ -252,8 +251,7 @@ export function CardioCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <More shape="steady">
-        <Spend shape="steady">{goal} min a week</Spend>
+      <More shape="steady" rate={<>{goal} min a week</>}>
         {forecast && <Forecast>{forecast}</Forecast>}
       </More>
       <StoreBar
@@ -309,8 +307,7 @@ function MoveCard({
           </>
         }
       />
-      <More shape="steady">
-        <Spend shape="steady">{spend}</Spend>
+      <More shape="steady" rate={<>{spend}</>}>
         {forecast && <Forecast>{forecast}</Forecast>}
       </More>
       <StoreBar
@@ -381,8 +378,7 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <More shape="halving">
-        <Spend shape="halving">Halves every {BETA_ALANINE.halfLifeDays} days</Spend>
+      <More shape="halving" rate={<>Halves every {BETA_ALANINE.halfLifeDays} days</>}>
         <OptionalForecast text={nothingMore(b.fraction, b.ahead, [[BETA_ALANINE_WORKING, `+${working}%`]])} />
       </More>
       <StoreBar
@@ -439,10 +435,7 @@ export function Omega3Card({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <More shape="toward">
-        <Spend shape="toward">
-          Halves every {OMEGA3.halfLifeDays} days, toward {floor.toFixed(1)}%
-        </Spend>
+      <More shape="toward" rate={<>Halves every {OMEGA3.halfLifeDays} days, toward {floor.toFixed(1)}%</>}>
         <OptionalForecast
           text={nothingMore(o.index, o.ahead, nextLine(o.index, [[OMEGA3_TARGET, `${OMEGA3_TARGET}%`], [4, "4%"]]))}
         />
@@ -513,8 +506,7 @@ export function FerritinCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <More shape="steady">
-        <Spend shape="steady">{FERRITIN.lossMgPerDay} mg of iron a day</Spend>
+      <More shape="steady" rate={<>{FERRITIN.lossMgPerDay} mg of iron a day</>}>
         <OptionalForecast text={nothingMore(f.level, f.ahead, nextLine(f.level, [[50, "50"], [30, "30"]]))} />
         {pace && <div className="pace-line">{pace}</div>}
       </More>
@@ -571,7 +563,10 @@ export function ReservesCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <More shape="halving">
+      <More
+        shape="halving"
+        rate={<>Halves every {Math.min(...snap.reserves.map((r) => r.def.halfLifeDays))}–{Math.max(...snap.reserves.map((r) => r.def.halfLifeDays))} days</>}
+      >
         {snap.reserves.map((r) => {
           const words = nothingMore(r.fraction, r.ahead, nextLine(r.fraction, [[0.9, "90%"], [0.5, "50%"]]));
           return (
@@ -650,8 +645,7 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         unit="% liver"
         info={<GlycogenInfo snap={snap} />}
       />
-      <More shape="halving">
-        <Spend shape="halving">~{GLYCOGEN.demandGPerH} g an hour, slowing</Spend>
+      <More shape="halving" rate={<>~{GLYCOGEN.demandGPerH} g an hour, slowing</>}>
         <OptionalForecast text={forecast} />
       </More>
       {caption && <div className="muted small level-caption">{caption}</div>}
@@ -838,9 +832,7 @@ function MuscleSection({ snap }: { snap: Snap }) {
           <span className="muted"> · {Math.round(g.muscleG)} g</span>
         </span>
       </div>
-      <More shape="used">
-        <Spend shape="used">Only workouts spend it</Spend>
-      </More>
+      <More shape="used" rate="Only workouts spend it" />
       <div className="tank">
         <div className="tank-fill" style={{ width: `${Math.min(1, g.muscle) * 100}%` }} />
       </div>
@@ -952,11 +944,8 @@ export function TrainingCard({ snap }: { snap: Snap }) {
           </>
         }
       />
-      <More shape="halving">
-        <Spend shape="halving">
-          Chronic halves in {Math.round(TRAINING.fitnessDays * Math.LN2)} days, acute in{" "}
-          {Math.round(TRAINING.fatigueDays * Math.LN2)}
-        </Spend>
+      <More shape="halving" rate={<>Chronic halves in {Math.round(TRAINING.fitnessDays * Math.LN2)} days, acute in{" "}
+          {Math.round(TRAINING.fatigueDays * Math.LN2)}</>}>
         {easing != null && <Forecast>Left alone: under {EASING_RATIO} {onDay(easing)}</Forecast>}
       </More>
       {t.band ? (
@@ -1100,8 +1089,7 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
           </>
         }
       />
-      <More shape="halving">
-        <Spend shape="halving">Halves every {SLEEP.halfLifeNights} nights</Spend>
+      <More shape="halving" rate={<>Halves every {SLEEP.halfLifeNights} nights</>}>
         <OptionalForecast text={nothingMore(s.debtH, s.ahead, [[3, "3 h"]])} />
       </More>
       <Status label={s.band.label} tone={s.band.tone} />

@@ -470,8 +470,8 @@
     },
     {
       "id": "BODY-29",
-      "version": 3,
-      "text": "Every card on the Body tab for something that fills and drains shows a small drawing of how it is spent: steady, halving, halving toward a floor, or spent only by use. Tapping it shows the rate and the forecasts (`#BODY-30`, `#BODY-31`) in a line each; tapping again hides them.",
+      "version": 4,
+      "text": "Every card on the Body tab for something that fills and drains shows how it is spent: its rate, in a short line, beside a small drawing of the shape (steady, halving, halving toward a floor, or spent only by use). The card's forecasts (`#BODY-30`, `#BODY-31`) are behind that line: tapping it shows them, tapping again hides them.",
       "history": [
         {
           "version": 1,
@@ -483,6 +483,12 @@
           "version": 2,
           "text": "Every card on the Body tab for something that fills and drains shows how it is spent, as its rate beside a small drawing of the shape: steady, halving, halving toward a floor, or spent only by use. The tab has one section, closed until opened, that explains each shape once with the stores spent that way and their rates; tapping a card's rate opens it at that shape.",
           "reason": "Still too much text: the rate and forecasts are now hidden until asked for, and the section explaining the shapes is gone.",
+          "date": "2026-12-30"
+        },
+        {
+          "version": 3,
+          "text": "Every card on the Body tab for something that fills and drains shows a small drawing of how it is spent: steady, halving, halving toward a floor, or spent only by use. Tapping it shows the rate and the forecasts (`#BODY-30`, `#BODY-31`) in a line each; tapping again hides them.",
+          "reason": "A drawing alone said nothing: the rate should show, with only the forecasts behind a tap.",
           "date": "2026-12-30"
         }
       ]

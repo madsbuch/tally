@@ -50,7 +50,6 @@ import {
   LevelCurve,
   SegPicker,
   More,
-  Spend,
   StoreBar,
   TONE_COLOR,
   dayLabel,
@@ -216,8 +215,7 @@ export default function BodyPage() {
                 <span className="level-unit"> mg</span>
               </div>
             </div>
-            <More shape="halving">
-            <Spend shape="halving">Halves every {snap.profile.caffeineHalfLifeH} h</Spend>
+            <More shape="halving" rate={<>Halves every {snap.profile.caffeineHalfLifeH} h</>}>
             {snap.caffeine.belowSleepAt == null ? (
               <Forecast>Left alone: over {CAFFEINE_SLEEP_MG} mg for two days</Forecast>
             ) : (
@@ -268,8 +266,7 @@ export default function BodyPage() {
                 <span className="level-unit"> drinks</span>
               </div>
             </div>
-            <More shape="steady">
-            <Spend shape="steady">{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour</Spend>
+            <More shape="steady" rate={<>{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour</>}>
             {snap.alcohol.now >= 0.1 && (
               <Forecast>
                 Left alone: cleared{" "}
@@ -333,8 +330,7 @@ export default function BodyPage() {
                 <span className="level-unit">% full</span>
               </div>
             </div>
-            <More shape="halving">
-            <Spend shape="halving">Halves every {CREATINE.halfLifeDays} days</Spend>
+            <More shape="halving" rate={<>Halves every {CREATINE.halfLifeDays} days</>}>
             <OptionalForecast
               text={nothingMore(snap.creatine.fraction, snap.creatine.ahead, [[CREATINE_WORKING, `${WORKING_PCT}%`]])}
             />
@@ -406,8 +402,7 @@ export default function BodyPage() {
                 <span className="level-unit"> nmol/L</span>
               </div>
             </div>
-            <More shape="toward">
-            <Spend shape="toward">Halves every {VITAMIN_D.halfLifeDays} days, toward the season</Spend>
+            <More shape="toward" rate={<>Halves every {VITAMIN_D.halfLifeDays} days, toward the season</>}>
             <OptionalForecast text={vitaminDForecast(snap.vitaminD)} />
             {snap.vitaminD.avg30 >= 0.1 && (
               // Spec: BODY-31
