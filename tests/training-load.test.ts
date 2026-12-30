@@ -46,6 +46,10 @@ describe("training load", () => {
     expect(t.garminCounted).toBe(2);
     expect(t.workouts28).toBe(14);
     expect(t.ratio).not.toBeNull();
+    // Spec: BODY-30
+    // With no more training the ratio falls by the same share every day, from the one shown.
+    const fade = Math.exp(-1 / TRAINING.fatigueDays) / Math.exp(-1 / TRAINING.fitnessDays);
+    expect(t.ratioAhead[0]).toBeCloseTo((t.ratio ?? 0) * fade);
     // The chart is in Garmin's weekly units.
     expect(t.fitnessSeries.at(-1)).toBeCloseTo(t.fitness * TRAINING.weekly);
 
@@ -59,6 +63,9 @@ describe("training load", () => {
     expect(t.ratioFrom).toBe("garmin");
     expect(t.ratio).toBeCloseTo(1.5);
     expect(t.garmin?.status).toBe("PRODUCTIVE");
+    // Garmin's ratio is the one carried on, not the model's.
+    expect(t.ratioAhead[0]).toBeCloseTo(1.5 * fade);
+    expect(t.ratioAhead[2]).toBeCloseTo(1.5 * fade ** 3);
 
     // A week later Garmin's read is stale: back to the model.
     t = body.snapshotOf(intake, profile, new Date("2026-11-17T18:00:00.000Z").getTime()).training;

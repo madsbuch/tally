@@ -111,33 +111,6 @@ export function Spend({ shape, children }: { shape: SpendShape; children: ReactN
   );
 }
 
-// Spec: BODY-29
-/**
- * Under a store's title: how it's spent (the shape and its rate), always.
- * The forecasts sit behind it: tapping the line shows them, tapping again hides them.
- */
-export function More({ shape, rate, children }: { shape: SpendShape; rate: ReactNode; children?: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const line = (
-    <>
-      <SpendShapeIcon shape={shape} />
-      <span>{rate}</span>
-    </>
-  );
-  if (children == null || children === false) return <div className="spend-line">{line}</div>;
-  return (
-    <div className="more">
-      <button type="button" className="spend-line more-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {line}
-        <span className="more-chevron" aria-hidden>
-          ▶
-        </span>
-      </button>
-      {open && <div className="more-panel">{children}</div>}
-    </div>
-  );
-}
-
 // Spec: BODY-30
 /** A store's course with nothing more taken in, in words, marked dashed like the chart's part ahead. */
 export function Forecast({ children }: { children: ReactNode }) {
@@ -169,8 +142,20 @@ function daySpark(series: number[], ahead: number[], yOf: (v: number) => number)
   };
 }
 
-/** Under a day-by-day chart: how far back, today where it falls, and how far ahead. */
-function DayAxis({ since, todayX, ahead, middle }: { since: string; todayX: number; ahead: number; middle?: ReactNode }) {
+/** Under a day-by-day chart: how far back, today where it falls, and how far ahead (in `unit`s). */
+function DayAxis({
+  since,
+  todayX,
+  ahead,
+  unit = "days",
+  middle,
+}: {
+  since: string;
+  todayX: number;
+  ahead: number;
+  unit?: string | undefined;
+  middle?: ReactNode;
+}) {
   if (ahead === 0) {
     return (
       <div className="level-axis">
@@ -187,7 +172,9 @@ function DayAxis({ since, todayX, ahead, middle }: { since: string; todayX: numb
         today
       </span>
       {middle}
-      <span>in {ahead} days</span>
+      <span>
+        in {ahead} {unit}
+      </span>
     </div>
   );
 }
@@ -426,6 +413,8 @@ export function StoreBar({
   const max = scaleMax ?? Math.max(1e-9, peak);
   const yOf = (v: number) => 30 - (v / max) * 28;
   const spark = daySpark(series, ahead, yOf);
+  // A store that has never held anything has no history to draw, and no course ahead.
+  const drawn = peak > 1e-6;
   return (
     <div style={{ "--level": color }}>
       <div className="tank-wrap">
@@ -438,7 +427,7 @@ export function StoreBar({
           </span>
         )}
       </div>
-      {peak > 1e-6 && (
+      {drawn && (
         <div className="spark-plot">
           <svg className="store-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden>
             {threshold != null && (
@@ -468,20 +457,32 @@ export function StoreBar({
           />
         </div>
       )}
-      <DayAxis since={since} todayX={spark.todayX} ahead={ahead.length} />
+      <DayAxis since={since} todayX={spark.todayX} ahead={drawn ? ahead.length : 0} />
     </div>
   );
 }
 
-/** A history solid, the days ahead dashed, and a line at today between them. */
-function SparkLines({ spark, height, style }: { spark: ReturnType<typeof daySpark>; height: number; style?: CSSProperties }) {
+/** A history solid, the days ahead dashed, and a line at today between them (once, where several share a chart). */
+function SparkLines({
+  spark,
+  height,
+  style,
+  today = true,
+}: {
+  spark: ReturnType<typeof daySpark>;
+  height: number;
+  style?: CSSProperties;
+  today?: boolean;
+}) {
   return (
     <>
       <polyline points={spark.past} style={style} vectorEffect="non-scaling-stroke" />
       {spark.future && (
         <>
           <polyline points={spark.future} style={style} className="spark-ahead" vectorEffect="non-scaling-stroke" />
-          <line x1={spark.todayX} x2={spark.todayX} y1={0} y2={height} className="level-now-line" vectorEffect="non-scaling-stroke" />
+          {today && (
+            <line x1={spark.todayX} x2={spark.todayX} y1={0} y2={height} className="level-now-line" vectorEffect="non-scaling-stroke" />
+          )}
         </>
       )}
     </>
@@ -510,6 +511,7 @@ export function BandGauge({
   series,
   band,
   since,
+  unit,
   ahead = [],
   format = (n) => String(n),
   read,
@@ -525,6 +527,8 @@ export function BandGauge({
   /** The band `value` is in: colours the fill. */
   band: Band;
   since?: string;
+  /** What a step of `series` is, when not a day: "nights". */
+  unit?: string;
   /** The days after today with nothing more taken in, drawn dashed. */
   ahead?: number[];
   format?: (n: number) => string;
@@ -597,7 +601,7 @@ export function BandGauge({
           />
         </div>
       )}
-      <DayAxis since={since ?? `${STORE_SHOWN_DAYS} days ago`} todayX={spark.todayX} ahead={ahead.length} />
+      <DayAxis since={since ?? `${STORE_SHOWN_DAYS} days ago`} todayX={spark.todayX} ahead={ahead.length} unit={unit} />
     </div>
   );
 }
@@ -608,7 +612,8 @@ export function MultiSpark({
   since,
   read,
 }: {
-  lines: { values: number[]; ahead?: number[]; color: string; label: string; dashed?: boolean }[];
+  /** Told apart by colour: dashes are for the days ahead. */
+  lines: { values: number[]; ahead?: number[]; color: string; label: string }[];
   since: string;
   read: (v: number) => string;
 }) {
@@ -633,16 +638,7 @@ export function MultiSpark({
         <svg className="store-spark multi-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
           {lines.map((l, i) => {
             const spark = sparks[i];
-            return (
-              spark && (
-                <SparkLines
-                  key={l.label}
-                  spark={spark}
-                  height={40}
-                  style={{ stroke: l.color, strokeDasharray: l.dashed ? "3 3" : undefined }}
-                />
-              )
-            );
+            return spark && <SparkLines key={l.label} spark={spark} height={40} style={{ stroke: l.color }} today={i === 0} />;
           })}
         </svg>
         <ChartProbe

@@ -36,7 +36,8 @@
      away while the keyboard is up (below). */
   --safe-bottom: env(safe-area-inset-bottom);
   --font-serif: "Iowan Old Style", Georgia, "Times New Roman", serif;
-  font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-sans: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-family: var(--font-sans);
   color-scheme: light;
 }
 
@@ -1872,9 +1873,10 @@ textarea.chat-input {
 
 .level-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0 12px;
 }
 
 .level-head .card-title {
@@ -3301,7 +3303,7 @@ textarea.manual-editor {
   border: 0;
 }
 
-/* How a store is spent, under its title, and its forecast: faint, out of the way. */
+/* How a store is spent, and what its card says in words: small, out of the way. */
 
 .spend-line,
 .forecast-line,
@@ -3309,14 +3311,15 @@ textarea.manual-editor {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: -3px 0 4px;
   font-size: 11.5px;
   line-height: 1.35;
-  color: var(--faint);
+  color: var(--muted);
 }
 
-.pace-line {
-  padding-left: 25px;
+/* On its own under muscle glycogen's heading. */
+.muscle-section > .spend-line {
+  margin: -3px 0 4px;
+  color: var(--faint);
 }
 
 .spend-shape {
@@ -3342,8 +3345,7 @@ textarea.manual-editor {
   opacity: 0.6;
 }
 
-.forecast-line .spend-shape path,
-.spend-shape path.spend-dashed {
+.forecast-line .spend-shape path {
   stroke-dasharray: 3 3;
 }
 
@@ -3352,120 +3354,75 @@ textarea.manual-editor {
 }
 
 /*
- * A store card's head: title with how it's spent under it on the left, the
- * reading on the right. The head and the spending line are siblings in the
- * card, so the card is the grid; everything else spans it.
+ * A store card's head: the title with how it's spent under it, the reading
+ * beside them, and across the card under both, what the spending line opens.
  */
-.level-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 12px;
-}
-
-.level-card > * {
-  grid-column: 1 / -1;
+.level-lead {
+  flex: 1 1 0;
   min-width: 0;
 }
 
-.level-card > .level-head {
-  display: contents;
-}
-
-.level-card > .level-head > .card-title {
-  grid-column: 1;
-  grid-row: 1;
-}
-
-.level-card > .level-head > .level-value {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: start;
+.level-head .level-value {
+  flex: none;
   text-align: right;
-}
-
-.level-card > .level-head + .more,
-.level-card > .level-head + .spend-line {
-  grid-column: 1;
-  grid-row: 2;
-  justify-self: start;
 }
 
 .level-sub {
   margin-top: 5px;
-  font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-family: var(--font-sans);
   font-size: 11.5px;
   font-weight: 400;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
-.more {
-  margin: 4px 0 8px;
-}
-
-.level-head + .spend-line {
-  margin: 4px 0 8px;
-}
-
-.more-head {
+.spend-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
+  margin: 4px 0 8px;
   padding: 3px 9px 3px 7px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--bg-elev);
   font: inherit;
   font-size: 11.5px;
+  line-height: 1.35;
   color: var(--muted);
   text-align: left;
   white-space: nowrap;
+}
+
+button.spend-pill {
   cursor: pointer;
 }
 
-.level-head + .spend-line {
-  padding: 3px 9px 3px 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-elev);
-  color: var(--muted);
-}
-
-.more-head[aria-expanded="true"] {
+.spend-pill[aria-expanded="true"] {
   color: var(--text);
 }
 
-.more-chevron {
+.spend-chevron {
   font-size: 9px;
   opacity: 0.6;
   transition: transform 0.15s;
 }
 
-.more-head[aria-expanded="true"] .more-chevron {
+.spend-pill[aria-expanded="true"] .spend-chevron {
   transform: rotate(90deg);
 }
 
-.more-panel {
+.spend-behind {
+  flex: 0 0 calc(100% - 10px);
   display: flex;
   flex-direction: column;
   gap: 3px;
-  margin: 8px 0 0 10px;
+  margin: 0 0 8px 10px;
   padding: 2px 0 2px 10px;
   border-left: 2px solid var(--border);
 }
 
-.more-panel .store-status {
+.spend-behind .store-status {
   margin: 0;
   font-size: 12px;
-}
-
-.more-panel .forecast-line,
-.more-panel .pace-line,
-.more-panel .spend-line {
-  margin: 0;
-  padding: 0;
-  color: var(--muted);
 }
 
 .store-spark polyline.spark-ahead {
@@ -3481,13 +3438,4 @@ textarea.manual-editor {
   position: absolute;
   top: 0;
   transform: translateX(-50%);
-}
-
-.reserve-ahead {
-  grid-column: 1 / -1;
-}
-
-.reserve-ahead .spend-line {
-  margin: 0 0 4px;
-  font-size: 11px;
 }

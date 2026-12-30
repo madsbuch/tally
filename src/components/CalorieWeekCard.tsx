@@ -8,7 +8,7 @@ import { CALORIE_WINDOW_DAYS, startOf } from "../lib/calorieWeek";
 import type { CalorieWeek } from "../lib/calorieWeek";
 import { useGo } from "../lib/navigation";
 import { readLine } from "../lib/chartRead";
-import { Forecast, More, SegPicker, atTime, clock, dayLabel } from "./BodyCharts";
+import { Forecast, SegPicker, atTime, clock, dayLabel } from "./BodyCharts";
 import ChartProbe from "./ChartProbe";
 import { Head } from "../screens/BodyStores";
 
@@ -178,6 +178,7 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
         title="🍽️ Calories"
         value={week ? <span style={{ color: tone(week.now) }}>{fmt(week.now)}</span> : ""}
         unit={!week ? "" : round10(week.now) === 0 ? " kcal" : ` ${week.now > 0 ? "over" : "banked"}`}
+        spend={week && today ? { shape: "steady", rate: <>{target} kcal a day</> } : undefined}
         info={
           <>
             <p>
@@ -203,12 +204,9 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
             </p>
           </>
         }
-      />
-      {week && today && (
-        <More shape="steady" rate={<>{target} kcal a day</>}>
-          <Forecast>{tonightWords(week, snap.at)}</Forecast>
-        </More>
-      )}
+      >
+        {week && today && <Forecast>{tonightWords(week, snap.at)}</Forecast>}
+      </Head>
       {week && today ? (
         <>
           <SegPicker options={ZOOMS} value={zoom} onChange={setZoom} format={(z) => (z === 1 ? "Today" : "Week")} />

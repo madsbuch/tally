@@ -34,8 +34,8 @@ export function daysUntilUnder(now: number, ahead: number[], line: number): numb
   return i < 0 ? null : i + 1;
 }
 
-/** When a steady drain of `perMs` takes `level` under `line`, from `atMs`; null when it's already under. */
+/** When a steady drain of `perMs` takes `level` down to `line`, from `atMs`; null when it's already there. */
 export function steadyUnderAt(level: number, perMs: number, line: number, atMs: number): number | null {
-  if (level < line || perMs <= 0) return null;
+  if (level <= line || perMs <= 0) return null;
   return atMs + (level - line) / perMs;
 }

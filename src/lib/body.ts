@@ -819,9 +819,10 @@ export interface BodySnapshot {
     band: Band | null;
     fitnessSeries: number[];
     fatigueSeries: number[];
-    /** Both with no more training, from tomorrow, and the model's ratio of them. */
+    /** Both with no more training, from tomorrow. */
     fitnessAhead: number[];
     fatigueAhead: number[];
+    /** `ratio` with no more training, from tomorrow: null once there's too little left to read one. */
     ratioAhead: (number | null)[];
     /** Workouts in the last 7 days. */
     sessions7: number;
@@ -1220,7 +1221,8 @@ function trainingOf(intake: Intake, day: string, atMs: number): BodySnapshot["tr
   const days = daily(loads, day, STORE_DAYS);
   const series = trainingLoad(days);
   const last = series[series.length - 1] ?? { fitness: 0, fatigue: 0 };
-  const ahead = trainingLoad(Array.from({ length: FORECAST_DAYS }, () => 0), last);
+  const rest = Array.from({ length: FORECAST_DAYS }, () => 0);
+  const ahead = trainingLoad(rest, last);
   const modelRatio = last.fitness >= TRAINING.minFitness ? last.fatigue / last.fitness : null;
   const weekAgo = shiftDay(day, -6);
   const monthAgo = shiftDay(day, -27);
@@ -1239,6 +1241,14 @@ function trainingOf(intake: Intake, day: string, atMs: number): BodySnapshot["tr
       ? garmin.acute / garmin.chronic
       : null;
   const ratio = garminRatio ?? modelRatio;
+  // Spec: BODY-30
+  // The ratio ahead is the one shown, carried on: Garmin's two loads fading
+  // as the model's do when the ratio is Garmin's, so the card's forecast
+  // starts from its reading.
+  const shown =
+    garminRatio != null && garmin?.acute != null && garmin.chronic != null
+      ? { fitness: garmin.chronic / TRAINING.weekly, fatigue: garmin.acute / TRAINING.weekly }
+      : last;
 
   return {
     fitness: last.fitness,
@@ -1250,7 +1260,7 @@ function trainingOf(intake: Intake, day: string, atMs: number): BodySnapshot["tr
     fatigueSeries: series.slice(-STORE_SHOWN_DAYS).map((d) => d.fatigue * TRAINING.weekly),
     fitnessAhead: ahead.map((d) => d.fitness * TRAINING.weekly),
     fatigueAhead: ahead.map((d) => d.fatigue * TRAINING.weekly),
-    ratioAhead: ahead.map((d) => (d.fitness >= TRAINING.minFitness ? d.fatigue / d.fitness : null)),
+    ratioAhead: trainingLoad(rest, shown).map((d) => (d.fitness >= TRAINING.minFitness ? d.fatigue / d.fitness : null)),
     sessions7: intake.workouts.filter((w) => w.day >= weekAgo && w.day <= day && w.at <= atMs).length,
     garminCounted: recent.filter((w) => w.garminLoad != null).length,
     workouts28: recent.length,

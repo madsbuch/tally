@@ -4,6 +4,7 @@
  * load and sleep debt, each in its own section. The numbers come from
  * lib/body.ts; the models and their sources are in lib/storeModels.ts.
  */
+import { Children, useState } from "react";
 import type { ReactNode } from "react";
 import type { BodySnapshot } from "../lib/body";
 import {
@@ -37,18 +38,19 @@ import AskCoach from "../components/AskCoach";
 import {
   BandGauge,
   Forecast,
-  More,
   atTime,
   LevelCurve,
   MultiSpark,
   SegPicker,
   Spend,
+  SpendShapeIcon,
   StoreBar,
   TONE_COLOR,
   clock,
   clockDay,
   dayLabel,
 } from "../components/BodyCharts";
+import type { SpendShape } from "../components/BodyCharts";
 import { daysUntilUnder, shownAhead, steadyUnderAt } from "../lib/forecast";
 import { shiftDay } from "../lib/daystamp";
 import { todayStr } from "../lib/db";
@@ -58,12 +60,23 @@ import { CARDIO_SHOWN_DAYS, DAY_MS, SLEEP_SHOWN_NIGHTS, STORE_SHOWN_DAYS } from 
 
 type Snap = BodySnapshot;
 
+// Spec: BODY-29
+/**
+ * A store card's head: the title and, under it, how the store is spent (the
+ * shape and its rate); the reading on the right. What the card says in words
+ * is its children, behind the spending line: tapping the line shows them,
+ * tapping again hides them. Children are the lines themselves (or nothing),
+ * not components that might render nothing: with none, there's nothing to tap.
+ */
 export function Head({
   title,
   info,
   value,
   unit,
   tone,
+  under,
+  spend,
+  children,
 }: {
   title: string;
   info: ReactNode;
@@ -71,22 +84,50 @@ export function Head({
   unit: string;
   /** Colours the reading by how it stands, in place of a label under it. */
   tone?: keyof typeof TONE_COLOR | undefined;
+  /** The same reading in other units, small, under it. */
+  under?: ReactNode;
+  spend?: { shape: SpendShape; rate: ReactNode } | undefined;
+  children?: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const behind = Children.toArray(children);
+  const rate = spend && (
+    <>
+      <SpendShapeIcon shape={spend.shape} />
+      <span>{spend.rate}</span>
+    </>
+  );
   return (
     <div className="level-head">
-      <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
-        {title}
-        <InfoButton title={title.replace(/^\S+\s/, "")}>{info}</InfoButton>
+      <div className="level-lead">
+        <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
+          {title}
+          <InfoButton title={title.replace(/^\S+\s/, "")}>{info}</InfoButton>
+        </div>
+        {rate &&
+          (behind.length > 0 ? (
+            <button type="button" className="spend-pill" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              {rate}
+              <span className="spend-chevron" aria-hidden>
+                ▶
+              </span>
+            </button>
+          ) : (
+            <div className="spend-pill">{rate}</div>
+          ))}
       </div>
       <div className="level-value" style={tone ? { color: TONE_COLOR[tone] } : undefined}>
         {value}
         <span className="level-unit">{unit}</span>
+        {under && <div className="level-sub">{under}</div>}
       </div>
+      {open && behind.length > 0 && <div className="spend-behind">{behind}</div>}
     </div>
   );
 }
 
-function Status({ label, tone, extra }: { label: string; tone: keyof typeof TONE_COLOR; extra?: string }) {
+/** How a store stands, in a word, in the colour that goes with it. */
+export function Status({ label, tone, extra }: { label: string; tone: keyof typeof TONE_COLOR; extra?: string }) {
   return (
     <div className="store-status" style={{ color: TONE_COLOR[tone] }}>
       {label}
@@ -120,11 +161,11 @@ function localDate(day: string): Date {
 
 // Spec: BODY-30
 /**
- * Where a day-by-day store goes with nothing more taken in, in words: when it
- * gets under each of `lines` it's over now (`[value, "how it reads"]`), or
- * that it's still over the first in a year. Null when it's under them all.
+ * Where a day-by-day store goes with nothing more taken in: when it gets under
+ * each of `lines` it's over now (`[value, "how it reads"]`), or that it's
+ * still over the first in a year. Null when it's under them all.
  */
-export function nothingMore(now: number, ahead: number[], lines: [number, string][]): string | null {
+function crossings(now: number, ahead: number[], lines: [number, string][]): string | null {
   const bits = lines
     .filter(([v]) => now >= v)
     .map(([v, label]) => {
@@ -132,12 +173,13 @@ export function nothingMore(now: number, ahead: number[], lines: [number, string
       if (d == null) return `over ${label} all year`;
       return label === "empty" ? `empty ${onDay(d)}` : `under ${label} ${onDay(d)}`;
     });
-  return bits.length ? `Left alone: ${bits.join(" · ")}` : null;
+  return bits.length ? bits.join(" · ") : null;
 }
 
-/** The forecast line, when there's something to say. */
-export function OptionalForecast({ text }: { text: string | null }) {
-  return text ? <Forecast>{text}</Forecast> : null;
+/** The same as a card's forecast line: "Left alone: under 50 by Jan 12". */
+export function nothingMore(now: number, ahead: number[], lines: [number, string][]): string | null {
+  const words = crossings(now, ahead, lines);
+  return words && `Left alone: ${words}`;
 }
 
 /** Of `lines` (highest first), the first `now` is over, alone: the one it would cross next. */
@@ -193,15 +235,15 @@ export function ProteinCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-      />
-      <More shape="steady" rate={<>{goal} g a day</>}>
+        spend={{ shape: "steady", rate: <>{goal} g a day</> }}
+      >
         {empty != null && (
           <Forecast>
             Left alone: {under != null && `under baseline ${atTime(under, snap.at)} · `}
             empty {atTime(empty, snap.at)}
           </Forecast>
         )}
-      </More>
+      </Head>
       <LevelCurve
         level={{ ...p, doses: p.doses.filter((d) => d.amount >= PROTEIN_MARK_G) }}
         now={snap.at}
@@ -253,10 +295,10 @@ export function CardioCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-      />
-      <More shape="steady" rate={<>{goal} min a week</>}>
+        spend={{ shape: "steady", rate: <>{goal} min a week</> }}
+      >
         {forecast && <Forecast>{forecast}</Forecast>}
-      </More>
+      </Head>
       <StoreBar
         fraction={c.now / (c.goal * GOAL_STORE_ROOM)}
         series={c.series}
@@ -279,14 +321,15 @@ function MoveCard({
   color,
   unit,
   text,
-  spend,
+  rate,
 }: {
   title: string;
   store: FilledStore;
   color: string;
   unit: string;
   text: string;
-  spend: string;
+  /** How fast it's spent: "2 sessions a week". */
+  rate: string;
 }) {
   const int = (v: number) => Math.round(v).toLocaleString();
   const say = (v: number) => (store.goal < 10 ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) : int(v));
@@ -309,10 +352,10 @@ function MoveCard({
             </p>
           </>
         }
-      />
-      <More shape="steady" rate={<>{spend}</>}>
+        spend={{ shape: "steady", rate }}
+      >
         {forecast && <Forecast>{forecast}</Forecast>}
-      </More>
+      </Head>
       <StoreBar
         fraction={store.now / (store.goal * GOAL_STORE_ROOM)}
         series={store.series}
@@ -336,7 +379,7 @@ export function StrengthCard({ store }: { store: FilledStore }) {
       color="var(--series-3)"
       unit="sessions"
       text={`Strength sessions, ${STRENGTH_WEEKLY_SESSIONS} a week. Each one counts the same, however long it took.`}
-      spend={`${STRENGTH_WEEKLY_SESSIONS} sessions a week`}
+      rate={`${STRENGTH_WEEKLY_SESSIONS} sessions a week`}
     />
   );
 }
@@ -349,7 +392,7 @@ export function StepsCard({ store }: { store: FilledStore }) {
       color="var(--series-1)"
       unit="steps"
       text={`Every step your watch counts, ${STEPS_DAILY.toLocaleString()} a day. Long walks fill it, recorded as a workout or not.`}
-      spend={`${STEPS_DAILY.toLocaleString()} steps a day`}
+      rate={`${STEPS_DAILY.toLocaleString()} steps a day`}
     />
   );
 }
@@ -357,6 +400,7 @@ export function StepsCard({ store }: { store: FilledStore }) {
 export function BetaAlanineCard({ snap }: { snap: Snap }) {
   const b = snap.betaAlanine;
   const working = Math.round(BETA_ALANINE_WORKING * BETA_ALANINE.maxRisePct);
+  const forecast = nothingMore(b.fraction, b.ahead, [[BETA_ALANINE_WORKING, `+${working}%`]]);
   return (
     <div className="card level-card">
       <Head
@@ -380,10 +424,15 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-      />
-      <More shape="halving" rate={<>Halves every {BETA_ALANINE.halfLifeDays} days</>}>
-        <OptionalForecast text={nothingMore(b.fraction, b.ahead, [[BETA_ALANINE_WORKING, `+${working}%`]])} />
-      </More>
+        spend={{ shape: "halving", rate: <>Halves every {BETA_ALANINE.halfLifeDays} days</> }}
+      >
+        <div className="pace-line">
+          {b.lastDay == null
+            ? "No beta-alanine logged in the last four months."
+            : `About +${Math.round(b.fraction * BETA_ALANINE.maxRisePct)}% carnosine · ${b.avg7.toFixed(1)} g a day this week`}
+        </div>
+        {forecast && <Forecast>{forecast}</Forecast>}
+      </Head>
       <StoreBar
         fraction={b.fraction}
         series={b.series}
@@ -403,6 +452,7 @@ export function Omega3Card({ snap }: { snap: Snap }) {
   // Spec: BODY-31
   const pace = o.avg30 >= 0.05 ? `At ${o.avg30.toFixed(2)} g a day: settles at ${o.settles.toFixed(1)}%` : null;
   const floor = Math.max(1, OMEGA3.baselinePct + o.offset);
+  const forecast = nothingMore(o.index, o.ahead, nextLine(o.index, [[OMEGA3_TARGET, `${OMEGA3_TARGET}%`], [4, "4%"]]));
   return (
     <div className="card level-card">
       <Head
@@ -438,14 +488,12 @@ export function Omega3Card({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-      />
-      <More shape="toward" rate={<>Halves every {OMEGA3.halfLifeDays} days, toward {floor.toFixed(1)}%</>}>
+        spend={{ shape: "toward", rate: <>Halves every {OMEGA3.halfLifeDays} days, toward {floor.toFixed(1)}%</> }}
+      >
         <Status label={o.band.label} tone={o.band.tone} />
-        <OptionalForecast
-          text={nothingMore(o.index, o.ahead, nextLine(o.index, [[OMEGA3_TARGET, `${OMEGA3_TARGET}%`], [4, "4%"]]))}
-        />
+        {forecast && <Forecast>{forecast}</Forecast>}
         {pace && <div className="pace-line">{pace}</div>}
-      </More>
+      </Head>
       <BandGauge
         ahead={o.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
         value={o.index}
@@ -474,6 +522,7 @@ export function FerritinCard({ snap }: { snap: Snap }) {
   const f = snap.ferritin;
   // Spec: BODY-31
   const pace = f.avg30 > 0 ? `At ${f.avg30.toFixed(1)} mg a day: settles at ${Math.round(f.settles)}` : null;
+  const forecast = nothingMore(f.level, f.ahead, nextLine(f.level, [[50, "50"], [30, "30"]]));
   return (
     <div className="card level-card">
       <Head
@@ -510,12 +559,12 @@ export function FerritinCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-      />
-      <More shape="steady" rate={<>{FERRITIN.lossMgPerDay} mg of iron a day</>}>
+        spend={{ shape: "steady", rate: <>{FERRITIN.lossMgPerDay} mg of iron a day</> }}
+      >
         <Status label={f.band.label} tone={f.band.tone} />
-        <OptionalForecast text={nothingMore(f.level, f.ahead, nextLine(f.level, [[50, "50"], [30, "30"]]))} />
+        {forecast && <Forecast>{forecast}</Forecast>}
         {pace && <div className="pace-line">{pace}</div>}
-      </More>
+      </Head>
       <BandGauge
         ahead={f.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
         value={f.level}
@@ -541,6 +590,9 @@ export function FerritinCard({ snap }: { snap: Snap }) {
 
 export function ReservesCard({ snap }: { snap: Snap }) {
   const low = snap.reserves.filter((r) => r.band.key !== "full");
+  const byPace = [...snap.reserves].sort((a, b) => a.def.halfLifeDays - b.def.halfLifeDays);
+  const fastest = byPace[0]?.def;
+  const slowest = byPace[byPace.length - 1]?.def;
   return (
     <div className="card level-card">
       <Head
@@ -567,20 +619,28 @@ export function ReservesCard({ snap }: { snap: Snap }) {
             </p>
           </>
         }
-      />
-      <More
-        shape="halving"
-        rate={<>Halves every {Math.min(...snap.reserves.map((r) => r.def.halfLifeDays))}–{Math.max(...snap.reserves.map((r) => r.def.halfLifeDays))} days</>}
+        spend={
+          fastest && slowest
+            ? {
+                shape: "halving",
+                rate: (
+                  <>
+                    {fastest.label} halves in {fastest.halfLifeDays} days, {slowest.label} in {slowest.halfLifeDays}
+                  </>
+                ),
+              }
+            : undefined
+        }
       >
         {snap.reserves.map((r) => {
-          const words = nothingMore(r.fraction, r.ahead, nextLine(r.fraction, [[0.9, "90%"], [0.5, "50%"]]));
+          const words = crossings(r.fraction, r.ahead, nextLine(r.fraction, [[0.9, "90%"], [0.5, "50%"]]));
           return (
             <Spend key={r.def.key} shape="halving">
-              {r.def.label}: halves every {r.def.halfLifeDays} days{words ? ` · ${words.replace("Left alone: ", "")}` : ""}
+              {r.def.label}: halves every {r.def.halfLifeDays} days{words ? ` · ${words}` : ""}
             </Spend>
           );
         })}
-      </More>
+      </Head>
       <div className="reserve-rows">
         {snap.reserves.map((r) => (
           <div key={r.def.key} className="reserve-row" style={{ "--level": TONE_COLOR[r.band.tone] }}>
@@ -649,11 +709,11 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         value={Math.round(g.liver * 100)}
         unit="% liver"
         info={<GlycogenInfo snap={snap} />}
-      />
-      <More shape="halving" rate={<>~{GLYCOGEN.demandGPerH} g an hour, slowing</>}>
-        <OptionalForecast text={forecast} />
+        spend={{ shape: "halving", rate: <>~{GLYCOGEN.demandGPerH} g an hour, slowing</> }}
+      >
+        {forecast && <Forecast>{forecast}</Forecast>}
         {caption && <div className="pace-line">{caption}</div>}
-      </More>
+      </Head>
       <LevelCurve
         level={g.curve}
         now={now}
@@ -837,7 +897,7 @@ function MuscleSection({ snap }: { snap: Snap }) {
           <span className="muted"> · {Math.round(g.muscleG)} g</span>
         </span>
       </div>
-      <More shape="used" rate="Only workouts spend it" />
+      <Spend shape="used">Only workouts spend it</Spend>
       <div className="tank">
         <div className="tank-fill" style={{ width: `${Math.min(1, g.muscle) * 100}%` }} />
       </div>
@@ -949,12 +1009,19 @@ export function TrainingCard({ snap }: { snap: Snap }) {
             )}
           </>
         }
-      />
-      <More shape="halving" rate={<>Chronic halves in {Math.round(TRAINING.fitnessDays * Math.LN2)} days, acute in{" "}
-          {Math.round(TRAINING.fatigueDays * Math.LN2)}</>}>
-        {t.band ? (
+        spend={{
+          shape: "halving",
+          rate: (
+            <>
+              Chronic halves in {Math.round(TRAINING.fitnessDays * Math.LN2)} days, acute in{" "}
+              {Math.round(TRAINING.fatigueDays * Math.LN2)}
+            </>
+          ),
+        }}
+      >
+        {t.band && (
           <Status label={t.band.label} tone={t.band.tone} extra={`${t.sessions7} workout${t.sessions7 === 1 ? "" : "s"} this week`} />
-        ) : null}
+        )}
         <div className="pace-line">
           {t.ratio == null
             ? "Not enough training yet for a ratio."
@@ -962,7 +1029,7 @@ export function TrainingCard({ snap }: { snap: Snap }) {
         </div>
         {garminBits.length > 0 && <div className="pace-line">Garmin: {garminBits.join(" · ")}</div>}
         {easing != null && <Forecast>Left alone: under {EASING_RATIO} {onDay(easing)}</Forecast>}
-      </More>
+      </Head>
       <MultiSpark
         read={(v) => String(Math.round(v))}
         since="60 days ago"
@@ -978,7 +1045,6 @@ export function TrainingCard({ snap }: { snap: Snap }) {
             ahead: t.fatigueAhead.slice(0, shownAhead(STORE_SHOWN_DAYS)),
             color: "var(--warn)",
             label: "acute",
-            dashed: true,
           },
         ]}
       />
@@ -1072,6 +1138,7 @@ function hm(h: number): string {
 
 export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) => void }) {
   const s = snap.sleep;
+  const forecast = nothingMore(s.debtH, s.ahead, [[3, "3 h"]]);
   return (
     <div className="card level-card">
       <Head
@@ -1095,8 +1162,8 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
             </p>
           </>
         }
-      />
-      <More shape="halving" rate={<>Halves every {SLEEP.halfLifeNights} nights</>}>
+        spend={{ shape: "halving", rate: <>Halves every {SLEEP.halfLifeNights} nights</> }}
+      >
         <Status label={s.band.label} tone={s.band.tone} />
         <div className="pace-line">
           {s.nights14 === 0
@@ -1105,8 +1172,8 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
               ? "No nights synced this week."
               : `${hm(s.avg7H)} a night this week, need ${s.needH} h`}
         </div>
-        <OptionalForecast text={nothingMore(s.debtH, s.ahead, [[3, "3 h"]])} />
-      </More>
+        {forecast && <Forecast>{forecast}</Forecast>}
+      </Head>
       <BandGauge
         value={s.debtH}
         scaleMax={15}
@@ -1117,6 +1184,7 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
         ahead={s.ahead.slice(0, shownAhead(SLEEP_SHOWN_NIGHTS))}
         band={s.band}
         since={`${SLEEP_SHOWN_NIGHTS} nights ago`}
+        unit="nights"
         format={(n) => `${n} h`}
         read={(v) => `${v.toFixed(1)} h`}
       />

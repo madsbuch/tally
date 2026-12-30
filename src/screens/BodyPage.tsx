@@ -42,16 +42,13 @@ import {
 } from "../lib/bodyModel";
 import { shiftDay } from "../lib/daystamp";
 import { todayStr } from "../lib/db";
-import InfoButton from "../components/InfoButton";
 import {
   BandGauge,
   Forecast,
   atTime,
   LevelCurve,
   SegPicker,
-  More,
   StoreBar,
-  TONE_COLOR,
   dayLabel,
   useGlide,
 } from "../components/BodyCharts";
@@ -62,15 +59,16 @@ import {
   StrengthCard,
   FerritinCard,
   GlycogenCard,
+  Head,
   LabLink,
   nextLine,
   nothingMore,
   shortDay,
-  OptionalForecast,
   Omega3Card,
   ProteinCard,
   ReservesCard,
   SleepCard,
+  Status,
   TrainingCard,
 } from "./BodyStores";
 import FastingSection from "./FastingSection";
@@ -117,8 +115,6 @@ function vitaminDForecast(v: BodySnapshot["vitaminD"]): string | null {
   );
 }
 
-/** When the last coffee of the day should be, in a line. */
-
 export default function BodyPage() {
   const [intake, setIntake] = useState<Intake | null>(null);
   const [profile, setProfile] = useState<BodyProfile | null>(null);
@@ -158,6 +154,10 @@ export default function BodyPage() {
 
   const caffeineMg = useGlide(snap?.caffeine.now ?? 0);
   const alcoholG = useGlide(snap?.alcohol.now ?? 0);
+  // Spec: BODY-30
+  const creatineForecast =
+    snap && nothingMore(snap.creatine.fraction, snap.creatine.ahead, [[CREATINE_WORKING, `${WORKING_PCT}%`]]);
+  const vitaminDAhead = snap && vitaminDForecast(snap.vitaminD);
 
   async function changeSleepNeed(h: number) {
     await setSetting(SETTING_KEYS.sleepNeed, String(h));
@@ -183,10 +183,13 @@ export default function BodyPage() {
       ) : (
         <>
           <div className="card level-card">
-            <div className="level-head">
-              <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
-                ☕ Caffeine
-                <InfoButton title="Caffeine">
+            <Head
+              title="☕ Caffeine"
+              value={Math.round(caffeineMg)}
+              unit=" mg"
+              spend={{ shape: "halving", rate: <>Halves every {snap.profile.caffeineHalfLifeH} h</> }}
+              info={
+                <>
                   <p>
                     Worked out from the caffeine in what you&apos;ve logged: each
                     dose is absorbed over the best part of an hour, then halves
@@ -208,24 +211,19 @@ export default function BodyPage() {
                     stops measurably costing deep sleep. &ldquo;Your nights&rdquo;,
                     under Sleep, shows whether it does for you.
                   </p>
-                </InfoButton>
-              </div>
-              <div className="level-value">
-                {Math.round(caffeineMg)}
-                <span className="level-unit"> mg</span>
-              </div>
-            </div>
-            <More shape="halving" rate={<>Halves every {snap.profile.caffeineHalfLifeH} h</>}>
-            {snap.caffeine.belowSleepAt == null ? (
-              <Forecast>Left alone: over {CAFFEINE_SLEEP_MG} mg for two days</Forecast>
-            ) : (
-              snap.caffeine.belowSleepAt > now && (
-                <Forecast>
-                  Left alone: under {CAFFEINE_SLEEP_MG} mg {atTime(snap.caffeine.belowSleepAt, now)}
-                </Forecast>
-              )
-            )}
-            </More>
+                </>
+              }
+            >
+              {snap.caffeine.belowSleepAt == null ? (
+                <Forecast>Left alone: over {CAFFEINE_SLEEP_MG} mg for two days</Forecast>
+              ) : (
+                snap.caffeine.belowSleepAt > now && (
+                  <Forecast>
+                    Left alone: under {CAFFEINE_SLEEP_MG} mg {atTime(snap.caffeine.belowSleepAt, now)}
+                  </Forecast>
+                )
+              )}
+            </Head>
             <LevelCurve
               level={snap.caffeine}
               now={now}
@@ -241,10 +239,23 @@ export default function BodyPage() {
           <CalorieWeekCard snap={snap} />
 
           <div className="card level-card">
-            <div className="level-head">
-              <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
-                🍷 Alcohol
-                <InfoButton title="Alcohol">
+            <Head
+              title="🍷 Alcohol"
+              value={(alcoholG / GRAMS_PER_DRINK).toFixed(1)}
+              unit=" drinks"
+              under={
+                snap.alcohol.now >= 0.1 && (
+                  <>
+                    {Math.round(snap.alcohol.now)} g · ~{snap.alcohol.promille.toFixed(2)} ‰
+                  </>
+                )
+              }
+              spend={{
+                shape: "steady",
+                rate: <>{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour</>,
+              }}
+              info={
+                <>
                   <p>
                     Worked out from the alcohol in what you&apos;ve logged. Unlike
                     caffeine it clears at a steady rate, about{" "}
@@ -259,28 +270,16 @@ export default function BodyPage() {
                     Widmark estimate (r = {WIDMARK_R}); real values vary by ±30% with
                     sex, food and body. Never use it to decide whether you can drive.
                   </p>
-                </InfoButton>
-              </div>
-              <div className="level-value">
-                {(alcoholG / GRAMS_PER_DRINK).toFixed(1)}
-                <span className="level-unit"> drinks</span>
-                {snap.alcohol.now >= 0.1 && (
-                  <div className="level-sub">
-                    {Math.round(snap.alcohol.now)} g · ~{snap.alcohol.promille.toFixed(2)} ‰
-                  </div>
-                )}
-              </div>
-            </div>
-            <More shape="steady" rate={<>{Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour</>}>
-            {snap.alcohol.now >= 0.1 ? (
-              <Forecast>
-                Left alone: cleared{" "}
-                {snap.alcohol.goneAt == null ? "in over two days" : atTime(snap.alcohol.goneAt, now)}
-              </Forecast>
-            ) : (
-              <div className="pace-line">{snap.alcohol.doses.length === 0 ? "None in your body." : "Cleared."}</div>
-            )}
-            </More>
+                </>
+              }
+            >
+              {snap.alcohol.now >= 0.1 && (
+                <Forecast>
+                  Left alone: cleared{" "}
+                  {snap.alcohol.goneAt == null ? "in over two days" : atTime(snap.alcohol.goneAt, now)}
+                </Forecast>
+              )}
+            </Head>
             {(snap.alcohol.doses.length > 0 || snap.alcohol.now >= 0.1) && (
               <LevelCurve
                 level={snap.alcohol}
@@ -304,10 +303,13 @@ export default function BodyPage() {
           {move && <StepsCard store={move.steps} />}
 
           <div className="card level-card">
-            <div className="level-head">
-              <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
-                💪 Creatine
-                <InfoButton title="Creatine">
+            <Head
+              title="💪 Creatine"
+              value={Math.round(snap.creatine.fraction * 100)}
+              unit="% full"
+              spend={{ shape: "halving", rate: <>Halves every {CREATINE.halfLifeDays} days</> }}
+              info={
+                <>
                   <p>
                     Creatine works by filling up the store in your muscles, which
                     takes weeks, so this shows how full that store is, not what
@@ -323,24 +325,18 @@ export default function BodyPage() {
                     today. An average model: nobody&apos;s store is measured
                     without a biopsy.
                   </p>
-                </InfoButton>
-              </div>
-              <div className="level-value">
-                {Math.round(snap.creatine.fraction * 100)}
-                <span className="level-unit">% full</span>
-              </div>
-            </div>
-            <More shape="halving" rate={<>Halves every {CREATINE.halfLifeDays} days</>}>
-            <OptionalForecast
-              text={nothingMore(snap.creatine.fraction, snap.creatine.ahead, [[CREATINE_WORKING, `${WORKING_PCT}%`]])}
-            />
-            {snap.creatine.lastDay != null && snap.creatine.fraction < CREATINE_WORKING && (
-              // Spec: BODY-31
-              <div className="pace-line">
-                At 5 g a day: over {WORKING_PCT}% in {snap.creatine.daysToWorking} days
-              </div>
-            )}
-            </More>
+                </>
+              }
+            >
+              {snap.creatine.lastDay == null && <div className="pace-line">No creatine logged in the last four months.</div>}
+              {creatineForecast && <Forecast>{creatineForecast}</Forecast>}
+              {snap.creatine.lastDay != null && snap.creatine.fraction < CREATINE_WORKING && (
+                // Spec: BODY-31
+                <div className="pace-line">
+                  At 5 g a day: over {WORKING_PCT}% in {snap.creatine.daysToWorking} days
+                </div>
+              )}
+            </Head>
             <StoreBar
               fraction={snap.creatine.fraction}
               series={snap.creatine.series}
@@ -356,10 +352,14 @@ export default function BodyPage() {
           <BetaAlanineCard snap={snap} />
 
           <div className="card level-card">
-            <div className="level-head">
-              <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
-                ☀️ Vitamin D
-                <InfoButton title="Vitamin D">
+            <Head
+              title="☀️ Vitamin D"
+              value={`${snap.vitaminD.test ? "" : "~"}${Math.round(snap.vitaminD.level)}`}
+              unit=" nmol/L"
+              tone={snap.vitaminD.band.tone}
+              spend={{ shape: "toward", rate: <>Halves every {VITAMIN_D.halfLifeDays} days</> }}
+              info={
+                <>
                   <p>
                     Your estimated blood level of 25(OH)D, the stored form, and
                     what a blood test measures. Under {30} nmol/L is a deficiency,{" "}
@@ -394,27 +394,19 @@ export default function BodyPage() {
                       {snap.vitaminD.offset >= 0 ? "above" : "below"} the average.
                     </p>
                   )}
-                </InfoButton>
-              </div>
-              <div className="level-value" style={{ color: TONE_COLOR[snap.vitaminD.band.tone] }}>
-                {snap.vitaminD.test ? "" : "~"}
-                {Math.round(snap.vitaminD.level)}
-                <span className="level-unit"> nmol/L</span>
-              </div>
-            </div>
-            <More shape="toward" rate={<>Halves every {VITAMIN_D.halfLifeDays} days</>}>
-            <div className="store-status" style={{ color: TONE_COLOR[snap.vitaminD.band.tone] }}>
-              {snap.vitaminD.band.label}
-            </div>
-            <OptionalForecast text={vitaminDForecast(snap.vitaminD)} />
-            {snap.vitaminD.avg30 >= 0.1 && (
-              // Spec: BODY-31
-              <div className="pace-line">
-                At {snap.vitaminD.avg30.toFixed(1)} µg a day: ~{Math.round(snap.vitaminD.projected)} by{" "}
-                {shortDay(snap.vitaminD.projectedDay)}
-              </div>
-            )}
-            </More>
+                </>
+              }
+            >
+              <Status label={snap.vitaminD.band.label} tone={snap.vitaminD.band.tone} />
+              {vitaminDAhead && <Forecast>{vitaminDAhead}</Forecast>}
+              {snap.vitaminD.avg30 >= 0.1 && (
+                // Spec: BODY-31
+                <div className="pace-line">
+                  At {snap.vitaminD.avg30.toFixed(1)} µg a day: ~{Math.round(snap.vitaminD.projected)} by{" "}
+                  {shortDay(snap.vitaminD.projectedDay)}
+                </div>
+              )}
+            </Head>
             <BandGauge
               value={snap.vitaminD.level}
               scaleMax={150}

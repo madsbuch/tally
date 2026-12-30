@@ -68,4 +68,6 @@ test("crossings: the first day under, or the moment for a steady drain", () => {
   expect(daysUntilUnder(7, [6, 5], 8)).toBeNull();
   expect(steadyUnderAt(150, 5, 100, 1000)).toBe(1010);
   expect(steadyUnderAt(90, 5, 100, 1000)).toBeNull();
+  // An empty store isn't about to run out.
+  expect(steadyUnderAt(0, 5, 0, 1000)).toBeNull();
 });
