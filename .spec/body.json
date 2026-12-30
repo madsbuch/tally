@@ -476,8 +476,8 @@
     },
     {
       "id": "BODY-29",
-      "version": 6,
-      "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing of the shape (steady, halving, or halving toward a floor) beside its figure alone: a half-life, marked t½, or a rate. Tapping that shows a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`); tapping again hides them. Where a card has a status, its reading takes the status's colour.",
+      "version": 7,
+      "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing beside its figure and nothing else. The drawing is the shape of the store's course with nothing coming in: a straight line where it is spent at the same pace however much is there, a curve where it is spent slower the less there is (resting on a floor where it settles at one). The figure is what sets the speed: beside a straight line the pace; beside a curve the half-life, marked t½, or, where the store does not halve at a fixed interval, the rule its pace follows, written out. Tapping that shows a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`); tapping again hides them. Where a card has a status, its reading takes the status's colour.",
       "history": [
         {
           "version": 1,
@@ -507,6 +507,12 @@
           "version": 5,
           "text": "Every card on the Body tab for something that fills and drains shows how it is spent: its rate, in a short line, beside a small drawing of the shape (steady, halving, halving toward a floor, or spent only by use). Nothing else in words sits under it: the card's forecasts (`#BODY-30`, `#BODY-31`), its status and its other readings are behind that line, shown when it's tapped and hidden when tapped again. Where a card has a status, its reading takes the status's colour.",
           "reason": "A rate written as a sentence kept reading wrong at a glance. The user wants the symbol and the figure alone, and the sentence when tapped.",
+          "date": "2026-12-30"
+        },
+        {
+          "version": 6,
+          "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing of the shape (steady, halving, or halving toward a floor) beside its figure alone: a half-life, marked t½, or a rate. Tapping that shows a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`); tapping again hides them. Where a card has a status, its reading takes the status's colour.",
+          "reason": "The glycogen card showed a bare pace beside the curve, and the user took the curve for a half-life: what each drawing means, and which figure goes with it, wasn't pinned down.",
           "date": "2026-12-30"
         }
       ]

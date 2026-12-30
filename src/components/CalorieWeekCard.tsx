@@ -181,8 +181,7 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
         spend={
           week && today
             ? {
-                shape: "steady",
-                figure: <>{target} kcal a day</>,
+                pace: <>{target} kcal a day</>,
                 means: <>Your daily target comes off evenly, about {Math.round(week.burnPerHour)} kcal an hour.</>,
               }
             : undefined

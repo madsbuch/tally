@@ -188,8 +188,7 @@ export default function BodyPage() {
               value={Math.round(caffeineMg)}
               unit=" mg"
               spend={{
-                shape: "halving",
-                figure: <>t½ {snap.profile.caffeineHalfLifeH} h</>,
+                halfLife: <>{snap.profile.caffeineHalfLifeH} h</>,
                 means: <>The caffeine in your body halves every {snap.profile.caffeineHalfLifeH} hours.</>,
               }}
               info={
@@ -255,8 +254,7 @@ export default function BodyPage() {
                 )
               }
               spend={{
-                shape: "steady",
-                figure: <>{alcoholPerH} g an hour</>,
+                pace: <>{alcoholPerH} g an hour</>,
                 means: <>Alcohol clears at a steady {alcoholPerH} g an hour at your weight, however much there is.</>,
               }}
               info={
@@ -312,8 +310,7 @@ export default function BodyPage() {
               value={Math.round(snap.creatine.fraction * 100)}
               unit="% full"
               spend={{
-                shape: "halving",
-                figure: <>t½ {CREATINE.halfLifeDays} days</>,
+                halfLife: <>{CREATINE.halfLifeDays} days</>,
                 means: <>With no more taken, the store halves every {CREATINE.halfLifeDays} days.</>,
               }}
               info={
@@ -366,8 +363,8 @@ export default function BodyPage() {
               unit=" nmol/L"
               tone={snap.vitaminD.band.tone}
               spend={{
-                shape: "toward",
-                figure: <>t½ {VITAMIN_D.halfLifeDays} days</>,
+                floor: true,
+                halfLife: <>{VITAMIN_D.halfLifeDays} days</>,
                 means: (
                   <>
                     Half of what you take is gone in {VITAMIN_D.halfLifeDays} days. With none, the level would sit

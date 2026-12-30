@@ -321,6 +321,29 @@ export const GLYCOGEN = {
 export const LIVER_KETOSIS = 0.3;
 
 /**
+ * How much of what the blood needs the liver hands over, by how full it is
+ * (0–1): all of it when full, less as it empties, by the square root. The
+ * shape is this model's own choice, not a law of physiology: it's what leaves
+ * a liver about half full after an overnight fast and nearly empty after a
+ * day-long one.
+ */
+export function liverGives(full: number): number {
+  return Math.sqrt(Math.max(0, full));
+}
+
+/**
+ * The liver with nothing coming in, in figures: what it gives up an hour when
+ * full, and how long a full one takes to be half gone and to be empty. Spent
+ * by liverGives, it slows as it empties without halving at a fixed interval:
+ * each halving is quicker than the one before, and it does run out.
+ */
+export function liverFast(drain = 1): { perHourFull: number; halfGoneH: number; emptyH: number } {
+  const perHourFull = GLYCOGEN.demandGPerH * drain;
+  const emptyH = (2 * GLYCOGEN.liverCapG) / perHourFull;
+  return { perHourFull, halfGoneH: (1 - Math.SQRT1_2) * emptyH, emptyH };
+}
+
+/**
  * Blood β-ketones, as the liver's glycogen predicts them. With a well-stocked
  * liver they sit at a fed baseline; from a bit above the ketosis line down
  * they climb toward a ceiling that is higher the emptier the liver, slowly —
@@ -596,7 +619,7 @@ export function simulateGlycogen(input: GlycogenInput): GlycogenRun {
       liver += Math.min(surplus, liverCap - liver);
     } else {
       // The liver covers the gap less as it empties; gluconeogenesis the rest.
-      liver = Math.max(0, liver - (demand - inflow) * drain * Math.sqrt(liver / liverCap));
+      liver = Math.max(0, liver - (demand - inflow) * drain * liverGives(liver / liverCap));
     }
     for (let i = bi; i < burns.length; i++) {
       const b = burns[i];

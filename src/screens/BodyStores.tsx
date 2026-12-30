@@ -17,6 +17,8 @@ import {
   GOAL_STORE_ROOM,
   KETONES,
   LIVER_KETOSIS,
+  liverFast,
+  liverGives,
   OMEGA3,
   OMEGA3_BANDS,
   OMEGA3_TARGET,
@@ -61,8 +63,38 @@ type Snap = BodySnapshot;
 
 // Spec: BODY-29
 /**
- * A store card's head: the title and, under it, how the store is spent, as the
- * shape and its figure alone; the reading on the right. Tapping the figure
+ * How a store is spent, for the head of its card. Which of the three it is
+ * decides both the drawing and what the figure is, so a card can't pair one
+ * with the other's:
+ *  - `pace`: spent at the same pace however much is there. The straight line,
+ *    and the pace.
+ *  - `halfLife`: spent slower the less there is, halving at a fixed interval.
+ *    The curve, and the half-life, marked t½ (`floor`: it halves toward a
+ *    floor, not to empty).
+ *  - `rule`: spent slower the less there is, by a rule of its own with no
+ *    fixed half-life. The curve, and the rule written out.
+ * `means` says it in a sentence.
+ */
+export type Spend = { means: ReactNode } & (
+  | { pace: ReactNode }
+  | { halfLife: ReactNode; floor?: true }
+  | { rule: ReactNode }
+);
+
+function spendShape(spend: Spend): SpendShape {
+  if ("pace" in spend) return "steady";
+  return "halfLife" in spend && spend.floor ? "toward" : "slowing";
+}
+
+function spendFigure(spend: Spend): ReactNode {
+  if ("pace" in spend) return spend.pace;
+  return "halfLife" in spend ? <>t½ {spend.halfLife}</> : spend.rule;
+}
+
+// Spec: BODY-29
+/**
+ * A store card's head: the title and, under it, how the store is spent, as a
+ * drawing and its figure alone; the reading on the right. Tapping the figure
  * shows what it means in a sentence, then what else the card says in words
  * (its children); tapping again hides them.
  */
@@ -84,8 +116,7 @@ export function Head({
   tone?: keyof typeof TONE_COLOR | undefined;
   /** The same reading in other units, small, under it. */
   under?: ReactNode;
-  /** The figure beside the shape ("t½ 15 days"), and the sentence that says what it means. */
-  spend?: { shape: SpendShape; figure: ReactNode; means: ReactNode } | undefined;
+  spend?: Spend | undefined;
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -98,8 +129,8 @@ export function Head({
         </div>
         {spend && (
           <button type="button" className="spend-pill" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            <SpendShapeIcon shape={spend.shape} />
-            <span>{spend.figure}</span>
+            <SpendShapeIcon shape={spendShape(spend)} />
+            <span>{spendFigure(spend)}</span>
             <span className="spend-chevron" aria-hidden>
               ▶
             </span>
@@ -231,8 +262,7 @@ export function ProteinCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          shape: "steady",
-          figure: <>{goal} g a day</>,
+          pace: <>{goal} g a day</>,
           means: <>Your goal is spent evenly, a little every hour: {goal} g a day.</>,
         }}
       >
@@ -295,8 +325,7 @@ export function CardioCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          shape: "steady",
-          figure: <>{goal} min a week</>,
+          pace: <>{goal} min a week</>,
           means: (
             <>
               Your goal is spent evenly: {goal} minutes a week, about {Math.round(c.goal / 7)} a day.
@@ -347,8 +376,7 @@ export function StrengthCard({ store }: { store: FilledStore }) {
           </>
         }
         spend={{
-          shape: "steady",
-          figure: <>{STRENGTH_WEEKLY_SESSIONS} sessions a week</>,
+          pace: <>{STRENGTH_WEEKLY_SESSIONS} sessions a week</>,
           means: <>It drains evenly, by {STRENGTH_WEEKLY_SESSIONS} sessions a week.</>,
         }}
       >
@@ -397,8 +425,7 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          shape: "halving",
-          figure: <>t½ {BETA_ALANINE.halfLifeDays} days</>,
+          halfLife: <>{BETA_ALANINE.halfLifeDays} days</>,
           means: (
             <>
               With no more taken, the carnosine you&apos;ve built up halves every {BETA_ALANINE.halfLifeDays} days.
@@ -469,8 +496,8 @@ export function Omega3Card({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          shape: "toward",
-          figure: <>t½ {OMEGA3.halfLifeDays} days</>,
+          floor: true,
+          halfLife: <>{OMEGA3.halfLifeDays} days</>,
           means: (
             <>
               Half of what you take is gone in {OMEGA3.halfLifeDays} days. With none, the index settles around{" "}
@@ -549,8 +576,7 @@ export function FerritinCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          shape: "steady",
-          figure: <>{FERRITIN.lossMgPerDay} mg of iron a day</>,
+          pace: <>{FERRITIN.lossMgPerDay} mg of iron a day</>,
           means: (
             <>
               The store loses about {FERRITIN.lossMgPerDay} mg of iron a day. Ferritin falls when you absorb less than
@@ -616,10 +642,9 @@ export function ReservesCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          shape: "halving",
-          figure: (
+          halfLife: (
             <>
-              t½ {Math.min(...paces)}–{Math.max(...paces)} days
+              {Math.min(...paces)}–{Math.max(...paces)} days
             </>
           ),
           means: <>With none coming in, each reserve halves at its own pace.</>,
@@ -689,6 +714,10 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
       ? `Left alone: under ${pct}% ${atTime(g.ketosisAt, now)}`
       : null;
 
+  // With nothing coming in: at the textbook's pace, or this liver's where ketone readings have fitted one.
+  const fasting = liverFast(g.fit?.drain ?? 1);
+  const paceAt = (full: number) => Number((fasting.perHourFull * liverGives(full)).toFixed(1));
+
   const hasReadings = g.checks.some((c) => c.reading.ketone != null);
   const ketonePeak = Math.max(
     3,
@@ -703,11 +732,12 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         unit="% liver"
         info={<GlycogenInfo snap={snap} />}
         spend={{
-          shape: "halving",
-          figure: <>~{GLYCOGEN.demandGPerH} g an hour</>,
+          rule: <>{paceAt(1)} g an hour × √fullness</>,
           means: (
             <>
-              Between meals the liver gives up about {GLYCOGEN.demandGPerH} g an hour, less as it empties. Muscle
+              Between meals the liver gives up about {paceAt(1)} g an hour times the square root of how full it is:{" "}
+              {paceAt(0.5)} at half full, {paceAt(0.25)} at a quarter. Left alone, a full liver is half gone in
+              about {Math.round(fasting.halfGoneH)} hours and empty in about {Math.round(fasting.emptyH)}. Muscle
               glycogen is only spent by workouts.
             </>
           ),
@@ -1014,10 +1044,9 @@ export function TrainingCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          shape: "halving",
-          figure: (
+          halfLife: (
             <>
-              t½ {chronicHalf} and {acuteHalf} days
+              {chronicHalf} and {acuteHalf} days
             </>
           ),
           means: (
@@ -1171,8 +1200,7 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
           </>
         }
         spend={{
-          shape: "halving",
-          figure: <>t½ {SLEEP.halfLifeNights} nights</>,
+          halfLife: <>{SLEEP.halfLifeNights} nights</>,
           means: (
             <>
               Sleep you missed counts half as much after {SLEEP.halfLifeNights} nights. A night longer than your need

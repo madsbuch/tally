@@ -2,8 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { must } from "./helpers";
 import {
   DRAIN_FIT_MIN_READINGS,
+  GLYCOGEN,
   fitDrain,
   liverEvidence,
+  liverFast,
+  liverGives,
   muscleCostG,
   simulateGlycogen,
 } from "../src/lib/storeModels";
@@ -124,6 +127,31 @@ describe("readings", () => {
     expect(c(0.4)).toBeGreaterThan(c(0.6));
     expect(c(0.6)).toBeGreaterThan(c(1.2));
     expect(c(1.2)).toBeGreaterThan(c(2.5));
+  });
+});
+
+// Spec: BODY-29
+describe("the liver with nothing coming in", () => {
+  test("slows as it empties and runs out, by the figures its card gives", () => {
+    for (const drain of [1, 1.3]) {
+      const { points, lastMeal } = fast(70, { drain });
+      // Well after the last meal has been absorbed, so only the liver is paying.
+      const from = at(points, lastMeal + 8 * H);
+      const hoursTo = (level: number) =>
+        (must(points.find((p) => p.t > from.t && p.liver <= level), `the liver at ${level}`).t - from.t) / H;
+      const { perHourFull, halfGoneH, emptyH } = liverFast(drain);
+      expect(perHourFull).toBeCloseTo(5 * drain, 6);
+      // An hour of it, at the level it's at: the pace when full times √fullness.
+      const hourOn = at(points, from.t + H);
+      const mid = (from.liver + hourOn.liver) / 2;
+      expect((from.liver - hourOn.liver) * GLYCOGEN.liverCapG).toBeCloseTo(perHourFull * liverGives(mid), 1);
+      // The same course whatever the level it's entered at: √level of the way along it.
+      const along = Math.sqrt(from.liver);
+      expect(Math.abs(hoursTo(from.liver / 2) - along * halfGoneH)).toBeLessThan(0.75);
+      expect(Math.abs(hoursTo(0) - along * emptyH)).toBeLessThan(1.5);
+      // No fixed half-life: the second halving is quicker than the first.
+      expect(hoursTo(from.liver / 4) - hoursTo(from.liver / 2)).toBeLessThan(0.8 * hoursTo(from.liver / 2));
+    }
   });
 });
 

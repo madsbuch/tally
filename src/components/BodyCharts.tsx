@@ -81,12 +81,17 @@ function dayReading(
 }
 
 // Spec: BODY-29
-/** How a store is spent, as a shape: steady, halving to empty, or halving toward a floor. */
-export type SpendShape = "steady" | "halving" | "toward";
+/**
+ * The shape of a store's course with nothing coming in: a straight line where
+ * it's spent at the same pace however much is there ("steady"), a curve where
+ * it's spent slower the less there is ("slowing"), and that curve resting on a
+ * floor where it settles at one ("toward").
+ */
+export type SpendShape = "steady" | "slowing" | "toward";
 
 const SPEND_PATH: Record<SpendShape, string> = {
   steady: "M2,2L22,12",
-  halving: "M2,1C6,9 11,12 22,12.5",
+  slowing: "M2,1C6,9 11,12 22,12.5",
   toward: "M2,1C6,7 11,8.6 22,9",
 };
 
