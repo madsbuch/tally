@@ -83,8 +83,9 @@ import {
   OMEGA3_BANDS,
   OMEGA3_TARGET,
   RESERVES,
+  b12Counted,
+  reserveRef,
   RESERVE_BANDS,
-  RESERVE_CAP,
   SLEEP,
   SLEEP_BANDS,
   TRAINING,
@@ -291,6 +292,7 @@ function intakeFrom(
     garminDays,
     garminBalance,
   };
+  const b12: { at: number; amount: number; day: string }[] = [];
   const take = (iso: string, day: string, title: string, n: Nutrients, creatine: boolean) => {
     out.loggedDays.add(day);
     dose(out.caffeine, iso, n.caffeine_mg);
@@ -301,7 +303,11 @@ function intakeFrom(
     if (creatine) add(out.creatineByDay, day, n.creatine_g);
     add(out.vitaminDByDay, day, n.vitamin_d_ug);
     for (const k of DAILY_KEYS) {
-      add(byDay[k], day, k === "epa_dha_g" ? epaDhaOf({ title }, n) : n[k]);
+      // B12 counts by the meal, below: the gut only takes up so much at once.
+      if (k === "vitamin_b12_ug") {
+        const ug = n[k];
+        if (typeof ug === "number" && isFinite(ug) && ug > 0) b12.push({ at: Date.parse(iso), amount: ug, day });
+      } else add(byDay[k], day, k === "epa_dha_g" ? epaDhaOf({ title }, n) : n[k]);
     }
   };
   for (const e of entries) {
@@ -315,6 +321,7 @@ function intakeFrom(
     }
     take(l.taken_at, l.day ?? todayStr(new Date(l.taken_at)), l.name, n, true);
   }
+  for (const [day, ug] of b12Counted(b12)) byDay.vitamin_b12_ug.set(day, ug);
   for (const w of workouts) {
     dose(out.cardio, w.performed_at, cardioMinutes([w]));
     const day = w.day ?? todayStr(new Date(w.performed_at));
@@ -766,16 +773,16 @@ export interface BodySnapshot {
   };
   reserves: {
     def: ReserveDef;
+    /** The daily reference intake 100% stands for, for this person. */
+    ref: number;
     /** 0..RESERVE_CAP of full. */
     fraction: number;
     band: Band;
     series: number[];
     /** With none of it, from tomorrow. */
     ahead: number[];
-    /** Average daily amount over the last 30 logged days. */
+    /** Average daily amount over the last 30 logged days (B12: as its reserve counts it). */
     avg30: number;
-    /** The same, counting only what gets in (B12 is capped by the gut). */
-    counted30: number;
   }[];
   glycogen: {
     /** 0..1 of a full liver / muscle store. */
@@ -934,16 +941,17 @@ export function snapshotOf(
     betaAlanine: betaAlanineOf(intake, day),
     reserves: RESERVES.map((def) => {
       const days = loggedDaily(intake, intake.byDay[def.key], day, STORE_DAYS);
-      const series = reserveSeries(def, days);
+      const ref = reserveRef(def, profile.sex);
+      const series = reserveSeries(def, days, ref);
       const fraction = series[series.length - 1] ?? 0;
       return {
         def,
+        ref,
         fraction,
         band: bandOf(RESERVE_BANDS, fraction),
         series: series.slice(-STORE_SHOWN_DAYS),
-        ahead: halvingAhead(fraction, def.halfLifeDays, Math.min(RESERVE_CAP, (def.effective?.(0) ?? 0) / def.ref)),
+        ahead: halvingAhead(fraction, def.halfLifeDays, 0),
         avg30: meanLogged(days.slice(-30)),
-        counted30: meanLogged(days.slice(-30).map((v) => (v == null ? v : (def.effective?.(v) ?? v)))),
       };
     }),
     glycogen: glycogenOf(intake, profile, atMs),

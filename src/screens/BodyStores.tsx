@@ -647,10 +647,10 @@ function ReserveRow({ r }: { r: Snap["reserves"][number] }) {
           <div className="spend-means">With none coming in, it halves every {r.def.halfLifeDays} days.</div>
           <Status label={r.band.label} tone={r.band.tone} />
           {forecast && <Forecast>{forecast}</Forecast>}
-          {r.counted30 > 0 && (
+          {r.avg30 > 0 && (
             // Spec: BODY-31
             <div className="pace-line">
-              At {formatAmount(r.def.key, r.counted30)} a day: settles at {pct(r.counted30 / r.def.ref)}
+              At {formatAmount(r.def.key, r.avg30)} a day: settles at {pct(r.avg30 / r.ref)}
             </div>
           )}
           {r.series.some((v) => v > 1e-6) && (
@@ -687,7 +687,7 @@ export function ReservesCard({ snap }: { snap: Snap }) {
             {snap.reserves.map((r) => (
               <p key={r.def.key}>
                 <b>{r.def.label}</b>: kept in {r.def.where}. Reference{" "}
-                {formatAmount(r.def.key, r.def.ref)} a day.
+                {formatAmount(r.def.key, r.ref)} a day.
               </p>
             ))}
             <p>

@@ -219,41 +219,114 @@ export function betaAlanineStore(dailyGrams: number[]): number[] {
 // ---------------------------------------------------------------------------
 
 /**
- * Smaller reserves, shown as one row each: how full, where 100% is what
- * meeting the daily reference intake keeps it at. Each follows intake with
- * the half-life of where the body keeps it — red cells for folate, the
- * thyroid for iodine, the liver for A and B12, fat for E — so K (barely
- * stored) moves daily and B12 hardly at all.
+ * Smaller reserves, one row each: how full, where 100% is what meeting the
+ * daily reference intake keeps it at. Each follows intake with the half-life
+ * of the body's own store of it, as tracer and depletion studies found it:
+ *
+ * - Folate: tissue folate, mostly in the liver, has a mean residence time of
+ *   124 days at 400 µg a day and 212 at 200 (Gregory et al. 1998, J Nutr),
+ *   119 days in Lin et al. 2004 (AJCN): half-lives of 82 to 147 days.
+ * - Iodine: the thyroid's iodine, half-life 80 days (the ICRP's reference
+ *   value; 66 ± 6 days measured by Kramer et al. 2002).
+ * - B12: 0.13% of the body's store is lost a day (five studies pooled, Doets
+ *   et al. 2013, Ann Nutr Metab): a half-life of about 530 days.
+ * - Vitamin A: about 0.5% of the liver's store a day; half-life 154 days
+ *   (75 to 241) in men on a diet without it (Sauberlich et al. 1974).
+ * - Vitamin E: nearly all of it is in body fat, which turns it over with a
+ *   half-life of 184 ± 48 days (Novotny et al. 2012, J Nutr).
+ * - Vitamin K: a pool smaller than a day's intake, turned over in about
+ *   1.5 days (Olson et al. 2002, Br J Nutr; the liver's fell to a quarter in
+ *   three days in Usui et al. 1990).
+ *
+ * The reference intakes are the US ones (IOM), which for vitamins A and K
+ * differ between men and women.
  */
 export interface ReserveDef {
   key: "folate_ug" | "iodine_ug" | "vitamin_b12_ug" | "vitamin_a_ug" | "vitamin_e_mg" | "vitamin_k_ug";
   label: string;
   glyph: string;
+  /** Daily reference intake; a man's where a woman's differs. */
   ref: number;
+  /** A woman's, where it differs. */
+  refFemale?: number;
   halfLifeDays: number;
   where: string;
-  /** Turns a day's intake into what counts toward the store (B12 saturates). */
-  effective?: (amount: number) => number;
 }
 
 export const RESERVES: ReserveDef[] = [
-  { key: "folate_ug", label: "Folate", glyph: "🥬", ref: 400, halfLifeDays: 40, where: "red blood cells, about four months" },
-  { key: "iodine_ug", label: "Iodine", glyph: "🧂", ref: 150, halfLifeDays: 60, where: "the thyroid, a few months" },
+  { key: "folate_ug", label: "Folate", glyph: "🥬", ref: 400, halfLifeDays: 100, where: "the liver and other tissues, for months" },
+  { key: "iodine_ug", label: "Iodine", glyph: "🧂", ref: 150, halfLifeDays: 80, where: "the thyroid, for months" },
+  { key: "vitamin_b12_ug", label: "B12", glyph: "🥩", ref: 2.4, halfLifeDays: 530, where: "the liver, for years" },
   {
-    key: "vitamin_b12_ug",
-    label: "B12",
-    glyph: "🥩",
-    ref: 2.4,
-    halfLifeDays: 400,
-    where: "the liver, years",
-    // Gut uptake saturates at a few µg a meal; above that only ~1% gets in,
-    // which is why B12 pills are 250–1000 µg.
-    effective: (ug) => Math.min(ug, 5) + Math.max(0, ug - 5) * 0.015,
+    key: "vitamin_a_ug",
+    label: "Vitamin A",
+    glyph: "🥕",
+    ref: 900,
+    refFemale: 700,
+    halfLifeDays: 150,
+    where: "the liver, for months to years",
   },
-  { key: "vitamin_a_ug", label: "Vitamin A", glyph: "🥕", ref: 900, halfLifeDays: 150, where: "the liver, months to years" },
-  { key: "vitamin_e_mg", label: "Vitamin E", glyph: "🌻", ref: 15, halfLifeDays: 200, where: "body fat, many months" },
-  { key: "vitamin_k_ug", label: "Vitamin K", glyph: "🥦", ref: 120, halfLifeDays: 3, where: "barely: a few days" },
+  { key: "vitamin_e_mg", label: "Vitamin E", glyph: "🌻", ref: 15, halfLifeDays: 184, where: "body fat, for years" },
+  {
+    key: "vitamin_k_ug",
+    label: "Vitamin K",
+    glyph: "🥦",
+    ref: 120,
+    refFemale: 90,
+    halfLifeDays: 1.5,
+    where: "barely at all: a day or two",
+  },
 ];
+
+/** The daily reference intake for this person; a man's where the sex isn't known. */
+export function reserveRef(def: ReserveDef, sex: "male" | "female" | null): number {
+  return sex === "female" ? (def.refFemale ?? def.ref) : def.ref;
+}
+
+/**
+ * Vitamin B12 gets in two ways: carried by intrinsic factor, which takes up
+ * about half of a small dose and no more than about 1.5 µg from one meal, and
+ * by plain diffusion, about 1.2% of whatever is there (EFSA 2015; the Nordic
+ * Nutrition Recommendations 2023). That is why B12 pills hold 250 to 1000 µg.
+ * The carrier needs four to six hours before it takes up more.
+ */
+export const B12 = {
+  carriedShare: 0.5,
+  carriedMaxUg: 1.5,
+  diffusedShare: 0.012,
+  /** What's taken within this of a meal's first dose is part of that meal. */
+  mealHours: 4,
+} as const;
+
+/** µg of B12 absorbed from `ug` taken at one meal. */
+export function b12Absorbed(ug: number): number {
+  const d = Math.max(0, ug);
+  return Math.min(B12.carriedShare * d, B12.carriedMaxUg) + B12.diffusedShare * d;
+}
+
+/**
+ * B12 as the reserve counts it, per local day: each meal's dose in the µg of
+ * ordinary food that would get as much absorbed, so food counts in full and a
+ * pill for the little of it that gets in.
+ */
+export function b12Counted(doses: { at: number; amount: number; day: string }[]): Map<string, number> {
+  const perUg = B12.carriedShare + B12.diffusedShare;
+  const byDay = new Map<string, number>();
+  let meal: { from: number; day: string; ug: number } | null = null;
+  const close = () => {
+    if (meal) byDay.set(meal.day, (byDay.get(meal.day) ?? 0) + b12Absorbed(meal.ug) / perUg);
+  };
+  for (const d of [...doses].sort((a, b) => a.at - b.at)) {
+    if (!(d.amount > 0)) continue;
+    if (meal && d.at - meal.from < B12.mealHours * 3_600_000) meal.ug += d.amount;
+    else {
+      close();
+      meal = { from: d.at, day: d.day, ug: d.amount };
+    }
+  }
+  close();
+  return byDay;
+}
 
 /** Above this a reserve is just full; more doesn't show. */
 export const RESERVE_CAP = 1.5;
@@ -264,10 +337,9 @@ export const RESERVE_BANDS: readonly Band[] = [
   { upTo: Infinity, key: "full", label: "Full", tone: "good" },
 ];
 
-/** A reserve, 0..RESERVE_CAP of full, day by day. */
-export function reserveSeries(def: ReserveDef, days: DailyIntake): number[] {
-  const eff = def.effective ?? ((v: number) => v);
-  return follow(days, def.halfLifeDays, (amount) => Math.min(RESERVE_CAP, eff(amount) / def.ref));
+/** A reserve, 0..RESERVE_CAP of full, day by day, against a daily reference of `ref`. */
+export function reserveSeries(def: ReserveDef, days: DailyIntake, ref = def.ref): number[] {
+  return follow(days, def.halfLifeDays, (amount) => Math.min(RESERVE_CAP, amount / ref));
 }
 
 // ---------------------------------------------------------------------------
