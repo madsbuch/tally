@@ -142,6 +142,15 @@
         "#BODY-31",
         "#BODY-32"
       ]
+    },
+    {
+      "id": "US-30",
+      "as": "someone reading the Body tab on a phone",
+      "want": "the page to stay put when I tap something on it",
+      "soThat": "I don't lose my place",
+      "requirements": [
+        "#BODY-33"
+      ]
     }
   ],
   "requirements": [
@@ -477,8 +486,8 @@
     },
     {
       "id": "BODY-29",
-      "version": 7,
-      "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing beside its figure and nothing else. The drawing is the shape of the store's course with nothing coming in: a straight line where it is spent at the same pace however much is there, a curve where it is spent slower the less there is (resting on a floor where it settles at one). The figure is what sets the speed: beside a straight line the pace; beside a curve the half-life, marked t½, or, where the store does not halve at a fixed interval, the rule its pace follows, written out. Tapping that shows a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`); tapping again hides them. Where a card has a status, its reading takes the status's colour.",
+      "version": 8,
+      "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing beside its figure and nothing else, right after the card's title. The drawing is the shape of the store's course with nothing coming in: a straight line where it is spent at the same pace however much is there, a curve where it is spent slower the less there is (resting on a floor where it settles at one). The figure is what sets the speed: beside a straight line the pace; beside a curve the half-life, marked t½, or, where the store does not halve at a fixed interval, the rule its pace follows, written out. Tapping that opens, over the page (`#BODY-33`), a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`), then the card's help: it is the one way to all a card has to say in words. Where a card has a status, its reading takes the status's colour.",
       "history": [
         {
           "version": 1,
@@ -515,6 +524,12 @@
           "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing of the shape (steady, halving, or halving toward a floor) beside its figure alone: a half-life, marked t½, or a rate. Tapping that shows a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`); tapping again hides them. Where a card has a status, its reading takes the status's colour.",
           "reason": "The glycogen card showed a bare pace beside the curve, and the user took the curve for a half-life: what each drawing means, and which figure goes with it, wasn't pinned down.",
           "date": "2026-12-30"
+        },
+        {
+          "version": 7,
+          "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing beside its figure and nothing else. The drawing is the shape of the store's course with nothing coming in: a straight line where it is spent at the same pace however much is there, a curve where it is spent slower the less there is (resting on a floor where it settles at one). The figure is what sets the speed: beside a straight line the pace; beside a curve the half-life, marked t½, or, where the store does not halve at a fixed interval, the rule its pace follows, written out. Tapping that shows a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`); tapping again hides them. Where a card has a status, its reading takes the status's colour.",
+          "reason": "Opening in place pushed everything under it down the page, and a row of its own under the title made every card taller. It now sits beside the title, where it takes the place of the card's help, and opens over the page.",
+          "date": "2026-12-31"
         }
       ]
     },
@@ -537,7 +552,20 @@
     },
     {
       "id": "BODY-32",
-      "text": "On the Reserves card each reserve has its own drawing and figure, and tapping it shows that reserve's sentence, status and forecasts (`#BODY-29`); the card has none of its own."
+      "text": "On the Reserves card each reserve has its own drawing and figure, beside its name, and tapping it opens that reserve's sentence, status, forecasts and help (`#BODY-29`); the card has none of its own.",
+      "history": [
+        {
+          "version": 1,
+          "text": "On the Reserves card each reserve has its own drawing and figure, and tapping it shows that reserve's sentence, status and forecasts (`#BODY-29`); the card has none of its own.",
+          "reason": "Each reserve's drawing and figure moved up beside its name, and what a tap shows now opens over the page, with that reserve's help in it.",
+          "date": "2026-12-31"
+        }
+      ],
+      "version": 2
+    },
+    {
+      "id": "BODY-33",
+      "text": "Tapping something on the Body tab to read more about it never moves the page: what it opens lies over the page, which stays as it was underneath."
     }
   ],
   "related": [

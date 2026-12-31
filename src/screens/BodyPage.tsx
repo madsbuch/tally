@@ -83,7 +83,7 @@ import { STORE_SHOWN_DAYS } from "../lib/body";
 
 const WORKING_PCT = Math.round(CREATINE_WORKING * 100);
 
-/** What the vitamin D number means and what to do about it, for behind the ⓘ. */
+/** What the vitamin D number means and what to do about it, for the card's help. */
 function vitaminDAdvice(v: BodySnapshot["vitaminD"]): string {
   let advice: string;
   if (v.level < VITAMIN_D_ENOUGH || v.projected < VITAMIN_D_ENOUGH) {
@@ -254,7 +254,7 @@ export default function BodyPage() {
                 )
               }
               spend={{
-                pace: <>{alcoholPerH} g an hour</>,
+                pace: <>{alcoholPerH} g/h</>,
                 means: <>Alcohol clears at a steady {alcoholPerH} g an hour at your weight, however much there is.</>,
               }}
               info={
@@ -310,7 +310,7 @@ export default function BodyPage() {
               value={Math.round(snap.creatine.fraction * 100)}
               unit="% full"
               spend={{
-                halfLife: <>{CREATINE.halfLifeDays} days</>,
+                halfLife: <>{CREATINE.halfLifeDays} d</>,
                 means: <>With no more taken, the store halves every {CREATINE.halfLifeDays} days.</>,
               }}
               info={
@@ -364,7 +364,7 @@ export default function BodyPage() {
               tone={snap.vitaminD.band.tone}
               spend={{
                 floor: true,
-                halfLife: <>{VITAMIN_D.halfLifeDays} days</>,
+                halfLife: <>{VITAMIN_D.halfLifeDays} d</>,
                 means: (
                   <>
                     Half of what you take is gone in {VITAMIN_D.halfLifeDays} days. With none, the level would sit

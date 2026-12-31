@@ -26,7 +26,7 @@ import {
   updateFastPurpose,
 } from "../lib/fasting";
 import type { FastingStage } from "../lib/fasting";
-import InfoButton from "../components/InfoButton";
+import InfoButton, { InfoSheet } from "../components/InfoButton";
 import FastingExperiments from "../components/FastingExperiments";
 import { MANUAL_GLYPH, manualPath, onManualsChanged } from "../lib/manuals";
 import { useGo } from "../lib/navigation";
@@ -179,11 +179,12 @@ function computeRecords(all: Fast[]): FastRecords {
   return { longestMs, totalHours: totalMs / HOUR_MS, completed, goalsHit };
 }
 
+// Spec: BODY-33
 /**
  * Autophagy & fasting stages as a strip you scroll sideways. Where you are —
  * the running fast, or the time since your last meal when there isn't one —
- * is highlighted and scrolled into the middle; what a stage means stays
- * folded away until you tap it, so the strip is one row high.
+ * is highlighted and scrolled into the middle; what a stage means opens over
+ * the page when you tap it, so the strip stays one row high.
  */
 function StageStrip({ elapsedMs }: { elapsedMs: number | null }) {
   const activeIdx = elapsedMs == null ? -1 : fastingStageIndex(elapsedMs / HOUR_MS);
@@ -215,9 +216,9 @@ function StageStrip({ elapsedMs }: { elapsedMs: number | null }) {
             <button
               key={s.fromH}
               type="button"
-              className={`stage-pill stage-${state}${openIdx === i ? " stage-open" : ""}`}
-              aria-expanded={openIdx === i}
-              onClick={() => setOpenIdx(openIdx === i ? null : i)}
+              className={`stage-pill stage-${state}`}
+              aria-haspopup="dialog"
+              onClick={() => setOpenIdx(i)}
             >
               <span className="stage-emoji">{s.emoji}</span>
               <span className="stage-name">{s.title}</span>
@@ -236,9 +237,11 @@ function StageStrip({ elapsedMs }: { elapsedMs: number | null }) {
         </div>
       )}
       {open && (
-        <div className="muted small stage-blurb" key={open.fromH}>
-          <strong>{open.title}</strong> · {open.blurb}
-        </div>
+        <InfoSheet title={`${open.emoji} ${open.title}`} onClose={() => setOpenIdx(null)}>
+          <p>
+            <strong>{stageHoursLabel(open)}</strong> · {open.blurb}
+          </p>
+        </InfoSheet>
       )}
     </div>
   );

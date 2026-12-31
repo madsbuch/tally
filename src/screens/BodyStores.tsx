@@ -35,7 +35,7 @@ import { STORE_DAYS_SHOWN, STRENGTH_WEEKLY_SESSIONS } from "../lib/movement";
 import type { FilledStore } from "../lib/movement";
 import { formatAmount } from "../lib/nutrients";
 import { useGo } from "../lib/navigation";
-import InfoButton from "../components/InfoButton";
+import InfoButton, { InfoSheet } from "../components/InfoButton";
 import AskCoach from "../components/AskCoach";
 import {
   BandGauge,
@@ -93,11 +93,55 @@ function spendFigure(spend: Spend): ReactNode {
 }
 
 // Spec: BODY-29
+// Spec: BODY-33
 /**
- * A store card's head: the title and, under it, how the store is spent, as a
- * drawing and its figure alone; the reading on the right. Tapping the figure
- * shows what it means in a sentence, then what else the card says in words
- * (its children); tapping again hides them.
+ * How something is spent, as the small mark after its name: the drawing and
+ * its figure alone. It is also the way to everything there is to say about it
+ * in words, which opens over the page: what the figure means, what the card
+ * reads now (`children`), then its help (`about`).
+ */
+function SpendPill({
+  title,
+  spend,
+  about,
+  children,
+}: {
+  title: string;
+  spend: Spend;
+  about: ReactNode;
+  children?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="spend-pill" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span className="visually-hidden">About {title.toLowerCase()}: </span>
+        <SpendShapeIcon shape={spendShape(spend)} />
+        <span>{spendFigure(spend)}</span>
+      </button>
+      {open && (
+        <InfoSheet title={title} onClose={() => setOpen(false)}>
+          <div className="spend-now">
+            <div className="spend-figure">
+              <SpendShapeIcon shape={spendShape(spend)} />
+              <span>{spendFigure(spend)}</span>
+            </div>
+            <div className="spend-means">{spend.means}</div>
+            {children}
+          </div>
+          {about}
+        </InfoSheet>
+      )}
+    </>
+  );
+}
+
+// Spec: BODY-29
+/**
+ * A store card's head: the title with, right after it, how the store is
+ * spent; the reading on the right. That mark opens what the card says in
+ * words (its children) and its help; a card with nothing spent has an ⓘ for
+ * its help instead.
  */
 export function Head({
   title,
@@ -120,22 +164,17 @@ export function Head({
   spend?: Spend | undefined;
   children?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const name = title.replace(/^\S+\s/, "");
   return (
     <div className="level-head">
-      <div className="level-lead">
-        <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 2 }}>
-          {title}
-          <InfoButton title={title.replace(/^\S+\s/, "")}>{info}</InfoButton>
-        </div>
-        {spend && (
-          <button type="button" className="spend-pill" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            <SpendShapeIcon shape={spendShape(spend)} />
-            <span>{spendFigure(spend)}</span>
-            <span className="spend-chevron" aria-hidden>
-              ▶
-            </span>
-          </button>
+      <div className="card-title level-lead">
+        <span>{title}</span>
+        {spend ? (
+          <SpendPill title={name} spend={spend} about={info}>
+            {children}
+          </SpendPill>
+        ) : (
+          <InfoButton title={name}>{info}</InfoButton>
         )}
       </div>
       <div className="level-value" style={tone ? { color: TONE_COLOR[tone] } : undefined}>
@@ -143,12 +182,6 @@ export function Head({
         <span className="level-unit">{unit}</span>
         {under && <div className="level-sub">{under}</div>}
       </div>
-      {spend && open && (
-        <div className="spend-behind">
-          <div className="spend-means">{spend.means}</div>
-          {children}
-        </div>
-      )}
     </div>
   );
 }
@@ -263,7 +296,7 @@ export function ProteinCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          pace: <>{goal} g a day</>,
+          pace: <>{goal} g/d</>,
           means: <>Your goal is spent evenly, a little every hour: {goal} g a day.</>,
         }}
       >
@@ -326,7 +359,7 @@ export function CardioCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          pace: <>{goal} min a week</>,
+          pace: <>{goal} min/week</>,
           means: (
             <>
               Your goal is spent evenly: {goal} minutes a week, about {Math.round(c.goal / 7)} a day.
@@ -377,7 +410,7 @@ export function StrengthCard({ store }: { store: FilledStore }) {
           </>
         }
         spend={{
-          pace: <>{STRENGTH_WEEKLY_SESSIONS} sessions a week</>,
+          pace: <>{STRENGTH_WEEKLY_SESSIONS}/week</>,
           means: <>It drains evenly, by {STRENGTH_WEEKLY_SESSIONS} sessions a week.</>,
         }}
       >
@@ -426,7 +459,7 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          halfLife: <>{BETA_ALANINE.halfLifeDays} days</>,
+          halfLife: <>{BETA_ALANINE.halfLifeDays} d</>,
           means: (
             <>
               With no more taken, the carnosine you&apos;ve built up halves every {BETA_ALANINE.halfLifeDays} days.
@@ -498,7 +531,7 @@ export function Omega3Card({ snap }: { snap: Snap }) {
         }
         spend={{
           floor: true,
-          halfLife: <>{OMEGA3.halfLifeDays} days</>,
+          halfLife: <>{OMEGA3.halfLifeDays} d</>,
           means: (
             <>
               Half of what you take is gone in {OMEGA3.halfLifeDays} days. With none, the index settles around{" "}
@@ -577,7 +610,7 @@ export function FerritinCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          pace: <>{FERRITIN.lossMgPerDay} mg of iron a day</>,
+          pace: <>{FERRITIN.lossMgPerDay} mg iron/d</>,
           means: (
             <>
               The store loses about {FERRITIN.lossMgPerDay} mg of iron a day. Ferritin falls when you absorb less than
@@ -614,9 +647,8 @@ export function FerritinCard({ snap }: { snap: Snap }) {
 }
 
 // Spec: BODY-32
-/** One reserve: its bar, and under it how it's spent, which opens on the rest about it. */
+/** One reserve: its name with how it's spent, which opens on the rest about it; its reading; its bar. */
 function ReserveRow({ r }: { r: Snap["reserves"][number] }) {
-  const [open, setOpen] = useState(false);
   const shown = Math.min(RESERVE_CAP, r.fraction);
   const pct = (v: number) => `${Math.round(Math.min(RESERVE_CAP, v) * 100)}%`;
   // Spec: BODY-30
@@ -627,24 +659,18 @@ function ReserveRow({ r }: { r: Snap["reserves"][number] }) {
         <span className="reserve-label">
           {r.def.glyph} {r.def.label}
         </span>
-        <div className="tank-wrap reserve-tank">
-          <div className="tank">
-            <div className="tank-fill" style={{ width: `${(shown / RESERVE_CAP) * 100}%` }} />
-          </div>
-          <span className="tank-mark" style={{ left: `${(1 / RESERVE_CAP) * 100}%` }} />
-        </div>
-        <span className="reserve-value">{pct(r.fraction)}</span>
-      </div>
-      <button type="button" className="spend-pill" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <SpendShapeIcon shape="slowing" />
-        <span>t½ {r.def.halfLifeDays} days</span>
-        <span className="spend-chevron" aria-hidden>
-          ▶
-        </span>
-      </button>
-      {open && (
-        <div className="spend-behind">
-          <div className="spend-means">With none coming in, it halves every {r.def.halfLifeDays} days.</div>
+        <SpendPill
+          title={r.def.label}
+          spend={{
+            halfLife: <>{r.def.halfLifeDays} d</>,
+            means: <>With none coming in, it halves every {r.def.halfLifeDays} days.</>,
+          }}
+          about={
+            <p>
+              Kept in {r.def.where}. Reference {formatAmount(r.def.key, r.ref)} a day.
+            </p>
+          }
+        >
           <Status label={r.band.label} tone={r.band.tone} />
           {forecast && <Forecast>{forecast}</Forecast>}
           {r.avg30 > 0 && (
@@ -654,16 +680,26 @@ function ReserveRow({ r }: { r: Snap["reserves"][number] }) {
             </div>
           )}
           {r.series.some((v) => v > 1e-6) && (
-            <StoreCourse
-              series={r.series}
-              ahead={r.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
-              threshold={1 / RESERVE_CAP}
-              scaleMax={RESERVE_CAP}
-              read={pct}
-            />
+            // The sheet opens outside the row, so the line's colour goes with it.
+            <div style={{ "--level": TONE_COLOR[r.band.tone] }}>
+              <StoreCourse
+                series={r.series}
+                ahead={r.ahead.slice(0, shownAhead(STORE_SHOWN_DAYS))}
+                threshold={1 / RESERVE_CAP}
+                scaleMax={RESERVE_CAP}
+                read={pct}
+              />
+            </div>
           )}
+        </SpendPill>
+        <span className="reserve-value">{pct(r.fraction)}</span>
+      </div>
+      <div className="tank-wrap reserve-tank">
+        <div className="tank">
+          <div className="tank-fill" style={{ width: `${(shown / RESERVE_CAP) * 100}%` }} />
         </div>
-      )}
+        <span className="tank-mark" style={{ left: `${(1 / RESERVE_CAP) * 100}%` }} />
+      </div>
     </div>
   );
 }
@@ -684,12 +720,6 @@ export function ReservesCard({ snap }: { snap: Snap }) {
               day; the mark on each bar is that line. Days with nothing logged
               are skipped, not counted as zero.
             </p>
-            {snap.reserves.map((r) => (
-              <p key={r.def.key}>
-                <b>{r.def.label}</b>: kept in {r.def.where}. Reference{" "}
-                {formatAmount(r.def.key, r.ref)} a day.
-              </p>
-            ))}
             <p>
               A rough guide only: many foods have no estimate for these, which
               makes the bars read low.
@@ -730,7 +760,7 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
   const g = snap.glycogen;
   const now = snap.at;
   const pct = Math.round(LIVER_KETOSIS * 100);
-  // One line on the card; the rest is behind the ⓘ.
+  // One line among what the card reads now; the rest is its help.
   let caption: string;
   if (!g.hasData) caption = "No carbs or workouts logged in the last few days.";
   else if (g.ketosisAt != null && g.ketosisAt <= now) caption = `Liver low: running on fat, ketones around ${g.ketone.toFixed(1)}.`;
@@ -759,7 +789,7 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         unit="% liver"
         info={<GlycogenInfo snap={snap} />}
         spend={{
-          rule: <>{paceAt(1)} g an hour × √fullness</>,
+          rule: <>{paceAt(1)} g/h × √full</>,
           means: (
             <>
               Between meals the liver gives up about {paceAt(1)} g an hour times the square root of how full it is:{" "}
@@ -823,7 +853,7 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
 const HARD_HOUR_KCAL = 600;
 
 /**
- * Behind the glycogen card's ⓘ: first what the model says about today, in
+ * The glycogen card's help: first what the model says about today, in
  * its own numbers — what the last reading did, the fitted drain rate, what
  * went in and out of muscle — then how it works.
  */
@@ -1073,7 +1103,7 @@ export function TrainingCard({ snap }: { snap: Snap }) {
         spend={{
           halfLife: (
             <>
-              {chronicHalf} and {acuteHalf} days
+              {chronicHalf} &amp; {acuteHalf} d
             </>
           ),
           means: (

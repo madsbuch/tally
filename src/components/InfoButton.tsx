@@ -14,7 +14,8 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useSheetHistory } from "../lib/sheetHistory";
 
-function InfoSheet({
+/** The sheet an ⓘ opens: `children` under `title`, over the page until it's closed. */
+export function InfoSheet({
   title,
   onClose,
   children,

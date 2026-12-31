@@ -66,6 +66,7 @@ function Comparison({
 }
 
 // Spec: BODY-10
+// Spec: BODY-33
 export default function NightsCard({ patterns: p }: { patterns: NightPatterns }) {
   const [picked, setPicked] = useState<string | null>(null);
   const metric = p.metric === "deep" ? "deep sleep" : "sleep";

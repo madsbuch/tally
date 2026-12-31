@@ -87,7 +87,12 @@ function DayCurve({ week, now }: { week: CalorieWeek; now: number }) {
 
 const ZOOMS = [1, CALORIE_WINDOW_DAYS] as const;
 
-/** A point a day: green under the line, amber over it, dashed to tonight if nothing more is eaten. */
+// Spec: BODY-33
+/**
+ * A point a day: green under the line, amber over it, dashed to tonight if
+ * nothing more is eaten. As tall as the day's curve, labels and all, so
+ * switching between the two moves nothing under them.
+ */
 function WeekCurve({ week }: { week: CalorieWeek }) {
   const n = week.days.length;
   const nowX = n - 1 + week.nowShare;
@@ -107,7 +112,7 @@ function WeekCurve({ week }: { week: CalorieWeek }) {
   const area = (from: number, to: number) => `${path(from, to)}L${x(points[to]?.x ?? n)},${zero}L${x(points[from]?.x ?? 0)},${zero}Z`;
   return (
     <div className="level-chart" style={{ "--level": tone(week.now) }}>
-      <div className="level-plot week-plot">
+      <div className="level-plot week-plot week-long">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
           <clipPath id="calories-over">
             <rect x={0} y={0} width={W} height={zero} />
@@ -181,7 +186,7 @@ export default function CalorieWeekCard({ snap }: { snap: BodySnapshot }) {
         spend={
           week && today
             ? {
-                pace: <>{target} kcal a day</>,
+                pace: <>{target} kcal/d</>,
                 means: <>Your daily target comes off evenly, about {Math.round(week.burnPerHour)} kcal an hour.</>,
               }
             : undefined
