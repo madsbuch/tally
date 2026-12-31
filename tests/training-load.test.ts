@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { IdRow, rowOf } from "./helpers";
 import { sqlite } from "./testDb";
-import { TRAINING, focusOf, loadOf } from "../src/lib/storeModels";
+import { TRAINING, focusOf, loadHalfLifeDays, loadOf, loadWeight, trainingLoad } from "../src/lib/storeModels";
 import { parseGarminLoadBalance, parseStoredTrainingStatusRaw } from "../src/lib/schemas";
 import { newId } from "../src/lib/ids";
 
@@ -16,6 +16,23 @@ describe("training load", () => {
     expect(loadOf({ at: 0, durationMin: 60, kcal: 600, zone2Min: null, garminLoad: 145 })).toBe(145);
     expect(loadOf({ at: 0, durationMin: 60, kcal: 600, zone2Min: null, garminLoad: null })).toBe(60);
     expect(loadOf({ at: 0, durationMin: 60, kcal: 600, zone2Min: null })).toBe(60);
+  });
+
+  // Spec: BODY-34
+  test("acute and chronic load are averages weighted toward the newest days", () => {
+    // Williams 2017: today's load counts 2 ÷ (days + 1), what was there the rest.
+    expect(loadWeight(TRAINING.fatigueDays)).toBeCloseTo(0.25, 6);
+    expect(loadWeight(TRAINING.fitnessDays)).toBeCloseTo(2 / 29, 6);
+    const [first, second] = trainingLoad([100, 0]);
+    expect(first).toEqual({ fitness: 100 * (2 / 29), fatigue: 25 });
+    expect(second?.fatigue).toBeCloseTo(25 * 0.75, 6);
+    // The same load every day and both settle on it: a ratio of 1.
+    const steady = trainingLoad(Array.from({ length: 200 }, () => 80)).at(-1);
+    expect(steady?.fitness).toBeCloseTo(80, 3);
+    expect(steady?.fatigue).toBeCloseTo(80, 6);
+    // Unfed they halve in about 2.4 and 9.7 days.
+    expect(loadHalfLifeDays(TRAINING.fatigueDays)).toBeCloseTo(2.41, 2);
+    expect(loadHalfLifeDays(TRAINING.fitnessDays)).toBeCloseTo(9.69, 1);
   });
 
   test("the snapshot reads Garmin's loads, and Garmin's own ratio when it has one", async () => {
@@ -48,7 +65,7 @@ describe("training load", () => {
     expect(t.ratio).not.toBeNull();
     // Spec: BODY-30
     // With no more training the ratio falls by the same share every day, from the one shown.
-    const fade = Math.exp(-1 / TRAINING.fatigueDays) / Math.exp(-1 / TRAINING.fitnessDays);
+    const fade = (1 - loadWeight(TRAINING.fatigueDays)) / (1 - loadWeight(TRAINING.fitnessDays));
     expect(t.ratioAhead[0]).toBeCloseTo((t.ratio ?? 0) * fade);
     // The chart is in Garmin's weekly units.
     expect(t.fitnessSeries.at(-1)).toBeCloseTo(t.fitness * TRAINING.weekly);

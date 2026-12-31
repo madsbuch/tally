@@ -83,14 +83,17 @@ function dayReading(
 // Spec: BODY-29
 /**
  * The shape of a store's course with nothing coming in: a straight line where
- * it's spent at the same pace however much is there ("steady"), a curve where
- * it's spent slower the less there is ("slowing"), and that curve resting on a
- * floor where it settles at one ("toward").
+ * it's spent at the same pace however much is there ("steady"), that line
+ * bending into a tail where the pace holds while there's plenty and slows
+ * once little is left ("tailing"), a curve where it's spent slower the less
+ * there is ("slowing"), and that curve resting on a floor where it settles at
+ * one ("toward").
  */
-export type SpendShape = "steady" | "slowing" | "toward";
+export type SpendShape = "steady" | "tailing" | "slowing" | "toward";
 
 const SPEND_PATH: Record<SpendShape, string> = {
   steady: "M2,2L22,12",
+  tailing: "M2,1.5L12.5,9.6C14.8,11.4 17.5,12.3 22,12.5",
   slowing: "M2,1C6,9 11,12 22,12.5",
   toward: "M2,1C6,7 11,8.6 22,9",
 };

@@ -2,7 +2,7 @@
 // Each forecast is the model's own course with nothing more taken in: the
 // same as running the model on with empty days.
 import { describe, expect, test } from "bun:test";
-import { DAY_MS, creatineStore } from "../src/lib/bodyModel";
+import { CREATINE, DAY_MS, creatineStore } from "../src/lib/bodyModel";
 import {
   BETA_ALANINE,
   FERRITIN,
@@ -35,19 +35,27 @@ describe("nothing more taken in", () => {
   test("creatine and beta-alanine halve toward empty", () => {
     const grams = [...zeros(10), ...Array.from({ length: 30 }, () => 5)];
     const run = creatineStore([...grams, ...zeros(20)]).series;
-    close(halvingAhead(run[39] ?? 0, 10, 0, 20), run.slice(40));
+    close(halvingAhead(run[39] ?? 0, CREATINE.halfLifeDays, 0, 20), run.slice(40));
     const ba = betaAlanineStore([...grams, ...zeros(20)]);
     close(halvingAhead(ba[39] ?? 0, BETA_ALANINE.halfLifeDays, 0, 20), ba.slice(40));
   });
 
-  test("the omega-3 index halves toward where no fish leaves it", () => {
-    const run = omega3Index([...Array.from({ length: 60 }, () => 1.5), ...zeros(40)]);
-    close(halvingAhead(run[59] ?? 0, OMEGA3.halfLifeDays, omega3Steady(0), 40), run.slice(60));
+  test("the omega-3 index halves toward where no fish leaves it, once the last week's has run out", () => {
+    const eaten = Array.from({ length: 60 }, () => 1.5);
+    const run = omega3Index(eaten, 40);
+    // The forecast is the same model run on over empty days.
+    close(run, omega3Index([...eaten, ...zeros(40)]));
+    const from = 60 + OMEGA3.intakeDays - 1;
+    close(halvingAhead(run[from - 1] ?? 0, OMEGA3.halfLifeDays, omega3Steady(0), 100 - from), run.slice(from));
+    // Over that week it falls slower than that: some of what was eaten still counts.
+    expect(run[61] ?? 0).toBeGreaterThan(halvingAhead(run[59] ?? 0, OMEGA3.halfLifeDays, omega3Steady(0), 2)[1] ?? 0);
   });
 
   test("ferritin loses its daily iron, steadily", () => {
-    const run = ferritinSeries([...Array.from({ length: 60 }, () => 12), ...zeros(30)]);
-    close(steadyAhead(run[59] ?? 0, FERRITIN.lossMgPerDay / FERRITIN.mgPerUgL, 1, 30), run.slice(60));
+    for (const group of ["men", "women", "womenAfter", "anyone"] as const) {
+      const run = ferritinSeries([...Array.from({ length: 60 }, () => 12), ...zeros(30)], group);
+      close(steadyAhead(run[59] ?? 0, FERRITIN.groups[group].lossMgPerDay / FERRITIN.mgPerUgL, 1, 30), run.slice(60));
+    }
   });
 
   test("fitness and fatigue fade from where they are", () => {

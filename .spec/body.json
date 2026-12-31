@@ -151,6 +151,15 @@
       "requirements": [
         "#BODY-33"
       ]
+    },
+    {
+      "id": "US-31",
+      "as": "someone who acts on what the stores say",
+      "want": "every estimate to follow what has been measured in people, for a body like mine",
+      "soThat": "I can trust the figures",
+      "requirements": [
+        "#BODY-34"
+      ]
     }
   ],
   "requirements": [
@@ -182,14 +191,20 @@
     },
     {
       "id": "BODY-3",
-      "text": "Alcohol clears at a constant rate that scales with body weight and not with the amount present.",
-      "version": 2,
+      "text": "Alcohol clears at a rate that scales with body weight: constant while there is plenty, slower once little is left.",
+      "version": 3,
       "history": [
         {
           "version": 1,
           "text": "Alcohol clears at a constant rate, independent of the amount present.",
           "reason": "Version 1 left out that the rate depends on the latest logged weight.",
           "date": "2026-11-20"
+        },
+        {
+          "version": 2,
+          "text": "Alcohol clears at a constant rate that scales with body weight and not with the amount present.",
+          "reason": "Measured blood-alcohol curves bend at the bottom: the liver's enzymes are only saturated above about a drink's worth, so the last grams go slower than a constant rate says.",
+          "date": "2026-12-31"
         }
       ]
     },
@@ -486,8 +501,8 @@
     },
     {
       "id": "BODY-29",
-      "version": 8,
-      "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing beside its figure and nothing else, right after the card's title. The drawing is the shape of the store's course with nothing coming in: a straight line where it is spent at the same pace however much is there, a curve where it is spent slower the less there is (resting on a floor where it settles at one). The figure is what sets the speed: beside a straight line the pace; beside a curve the half-life, marked t½, or, where the store does not halve at a fixed interval, the rule its pace follows, written out. Tapping that opens, over the page (`#BODY-33`), a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`), then the card's help: it is the one way to all a card has to say in words. Where a card has a status, its reading takes the status's colour.",
+      "version": 9,
+      "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing beside its figure and nothing else, right after the card's title. The drawing is the shape of the store's course with nothing coming in: a straight line where it is spent at the same pace however much is there, a straight line bending into a tail where that pace holds while there is plenty and slows once little is left, a curve where it is spent slower the less there is (resting on a floor where it settles at one). The figure is what sets the speed: beside a line the pace; beside a curve the half-life, marked t½. Tapping that opens, over the page (`#BODY-33`), a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`), then the card's help: it is the one way to all a card has to say in words. Where a card has a status, its reading takes the status's colour.",
       "history": [
         {
           "version": 1,
@@ -530,6 +545,12 @@
           "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing beside its figure and nothing else. The drawing is the shape of the store's course with nothing coming in: a straight line where it is spent at the same pace however much is there, a curve where it is spent slower the less there is (resting on a floor where it settles at one). The figure is what sets the speed: beside a straight line the pace; beside a curve the half-life, marked t½, or, where the store does not halve at a fixed interval, the rule its pace follows, written out. Tapping that shows a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`); tapping again hides them. Where a card has a status, its reading takes the status's colour.",
           "reason": "Opening in place pushed everything under it down the page, and a row of its own under the title made every card taller. It now sits beside the title, where it takes the place of the card's help, and opens over the page.",
           "date": "2026-12-31"
+        },
+        {
+          "version": 8,
+          "text": "Every card on the Body tab for something that fills and drains shows how it is spent as a small drawing beside its figure and nothing else, right after the card's title. The drawing is the shape of the store's course with nothing coming in: a straight line where it is spent at the same pace however much is there, a curve where it is spent slower the less there is (resting on a floor where it settles at one). The figure is what sets the speed: beside a straight line the pace; beside a curve the half-life, marked t½, or, where the store does not halve at a fixed interval, the rule its pace follows, written out. Tapping that opens, over the page (`#BODY-33`), a sentence saying what the figure means, then the card's status, its other readings and its forecasts (`#BODY-30`, `#BODY-31`), then the card's help: it is the one way to all a card has to say in words. Where a card has a status, its reading takes the status's colour.",
+          "reason": "Liver glycogen's written-out rule was a shape the app had made up. By the measurements it, like alcohol, holds a pace while there is plenty and slows once little is left, which neither a straight line nor a half-life says: that course gets a drawing of its own, and no card writes out a rule any more.",
+          "date": "2026-12-31"
         }
       ]
     },
@@ -566,6 +587,10 @@
     {
       "id": "BODY-33",
       "text": "Tapping something on the Body tab to read more about it never moves the page: what it opens lies over the page, which stays as it was underneath."
+    },
+    {
+      "id": "BODY-34",
+      "text": "The estimates on the Body tab follow what has been measured in people: each rate, half-life and response to a dose is one that published studies found. Where those found it to differ with sex, age, height or weight, the estimate uses the user's own (`#SET-3`), and the average for whatever isn't set."
     }
   ],
   "related": [

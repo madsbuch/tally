@@ -80,7 +80,7 @@ import {
 import { loadStrength } from "./movement";
 import { lastCupTonight } from "./bodyBedtime";
 import { GRAMS_PER_DRINK } from "./bodyModel";
-import { TRAINING } from "./storeModels";
+import { LIVER_KETOSIS, TRAINING } from "./storeModels";
 import { shiftDay } from "./daystamp";
 import {
   CALORIE_FIGURE_KEYS,
@@ -354,16 +354,17 @@ export const ASSISTANT_TOOLS: ToolDef[] = [
       description:
         "What's in their body at one moment, modelled from the diary (the Body tab shows the same): " +
         `caffeine (mg in the body, and when it drops under ${CAFFEINE_SLEEP_MG} mg, roughly where it stops costing deep sleep), ` +
-        "alcohol (g, rough ‰, and when it's cleared), creatine (how full the muscle store is from supplements) and " +
+        "alcohol (g, rough ‰, and when the ‰ reads 0.00), creatine (how full the muscle store is from supplements) and " +
         "vitamin D (estimated 25(OH)D blood level in nmol/L: a seasonal northern-European sun baseline plus logged intake, " +
         "pinned to the newest blood test in the library when there is one, otherwise it's an average, not their number; " +
         "includes the µg/day that keeps them over 50 / 75 nmol/L through winter), omega-3 index (%, target 8) and ferritin (µg/L), " +
         "both pinned to a library blood test when there is one, beta-alanine (muscle carnosine loading), vitamin/mineral reserves " +
         "(folate, iodine, B12, A, E, K as % of full), glycogen (liver and muscle %, muscle in grams with what workouts took and carbs put back over the last 4 days (muscle is unmeasured, so speak of it as full / ready / drawn down / low) and the blood ketones that liver predicts; their meter readings correct it, a ketone strip " +
         "moves the liver, the glucose strip taken with it says how far to trust it, and past ketone readings fit how fast their own liver empties; when the liver " +
-        "drops under 30% with no more carbs), training load (acute and chronic load (each workout counted by Garmin's training load, energy as a fallback) their ratio, the last 4 weeks' load focus (low aerobic / high aerobic / anaerobic, with Garmin's targets when synced) and Garmin's own training status, readiness and HRV status when synced) and sleep debt (hours). " +
+        `drops under ${Math.round(LIVER_KETOSIS * 100)}%, where ketones climb, with no more carbs), ` +
+        "training load (acute and chronic load (each workout counted by Garmin's training load, energy as a fallback) their ratio, the last 4 weeks' load focus (low aerobic / high aerobic / anaerobic, with Garmin's targets when synced) and Garmin's own training status, readiness and HRV status when synced) and sleep debt (hours). " +
         "charts_on_their_screen is what the Calories, Protein and Cardio charts show them: a protein or cardio goal drawn as a level that drains and is filled by what they log, calories as a running balance against the target. Use it to follow what they mean when they mention a chart, not as a finding about them. " +
-        "Estimates from average kinetics: say so when it matters.",
+        "Estimates from published averages, fitted to their sex, height, age and weight where those are set (alcohol, ferritin, vitamin D, muscle glycogen, the vitamin references): say so when it matters.",
       parameters: {
         type: "object",
         properties: {
@@ -1343,7 +1344,7 @@ export async function executeAssistantTool(
         g_in_body: round(b.alcohol.now, 1),
         drinks_in_body: round(b.alcohol.now / GRAMS_PER_DRINK, 1),
         promille_rough: round(b.alcohol.promille, 2),
-        cleared_at: b.alcohol.now > 0.1 ? stamp(b.alcohol.goneAt) : undefined,
+        cleared_at: b.alcohol.now >= b.alcohol.clearedG ? stamp(b.alcohol.goneAt) : undefined,
       }),
       creatine: compact({
         store_full_pct: round(b.creatine.fraction * 100, 0),
@@ -1393,7 +1394,7 @@ export async function executeAssistantTool(
         muscle_g: `${round(b.glycogen.muscleG, 0)} of ${round(b.glycogen.muscleCapG, 0)}`,
         muscle_reads_as: b.glycogen.muscleBand.label,
         muscle_last_4_days: `workouts took ${round(b.glycogen.muscleBurnedG, 0)} g (${b.glycogen.muscleWorkouts.length} sessions), carbs put back ${round(b.glycogen.muscleRefilledG, 0)} g`,
-        liver_under_30pct_at_if_no_more_carbs:
+        [`liver_under_${Math.round(LIVER_KETOSIS * 100)}pct_at_if_no_more_carbs`]:
           b.glycogen.ketosisAt == null ? "not within 24 h" : localStamp(b.glycogen.ketosisAt),
         last_ketone_reading: b.glycogen.lastKetone
           ? `${localStamp(b.glycogen.lastKetone.at)} ${round(b.glycogen.lastKetone.value, 1)} mmol/L`

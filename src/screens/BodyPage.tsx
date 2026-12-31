@@ -28,7 +28,6 @@ import {
 } from "../lib/body";
 import type { BodyProfile, BodySnapshot, Intake } from "../lib/body";
 import {
-  ALCOHOL_CLEARANCE_G_PER_KG_H,
   CAFFEINE_HALF_LIVES,
   CAFFEINE_SLEEP_MG,
   CREATINE,
@@ -38,7 +37,7 @@ import {
   VITAMIN_D_BANDS,
   VITAMIN_D_ENOUGH,
   VITAMIN_D_TARGET,
-  WIDMARK_R,
+  vitaminDRise,
 } from "../lib/bodyModel";
 import { shiftDay } from "../lib/daystamp";
 import { todayStr } from "../lib/db";
@@ -157,7 +156,9 @@ export default function BodyPage() {
   const creatineForecast =
     snap && nothingMore(snap.creatine.fraction, snap.creatine.ahead, [[CREATINE_WORKING, `${WORKING_PCT}%`]]);
   const vitaminDAhead = snap && vitaminDForecast(snap.vitaminD);
-  const alcoholPerH = snap && Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H);
+  const alcoholPerH = snap && Math.round(snap.alcohol.perHour);
+  const alcoholIn = snap != null && snap.alcohol.now >= snap.alcohol.clearedG;
+  const sunOnly = VITAMIN_D.baseline[snap?.profile.sex ?? "anyone"];
 
   async function changeSleepNeed(h: number) {
     await setSetting(SETTING_KEYS.sleepNeed, String(h));
@@ -199,9 +200,9 @@ export default function BodyPage() {
                     every {snap.profile.caffeineHalfLifeH} hours.
                   </p>
                   <p>
-                    People clear it anywhere from 3 to 7 hours: slower on the pill
-                    or when pregnant, faster for smokers. If late coffee keeps you
-                    up, yours is probably on the long side. Your half-life:
+                    Most adults clear it in 3 to 7 hours: faster for smokers, about
+                    twice as slow on the pill or when pregnant. If late coffee keeps
+                    you up, yours is probably on the long side. Your half-life:
                   </p>
                   <SegPicker
                     options={CAFFEINE_HALF_LIVES}
@@ -210,9 +211,11 @@ export default function BodyPage() {
                     format={(h) => `${h} h`}
                   />
                   <p>
-                    The line at {CAFFEINE_SLEEP_MG} mg is roughly where caffeine
-                    stops measurably costing deep sleep. &ldquo;Your nights&rdquo;,
-                    under Sleep, shows whether it does for you.
+                    No study gives a threshold for sleep. Worked back from the
+                    trials, it was measurably worse with roughly 30 to 75 mg still
+                    in the body, and the line at {CAFFEINE_SLEEP_MG} mg sits in the
+                    middle. &ldquo;Your nights&rdquo;, under Sleep, shows whether it
+                    does for you.
                   </p>
                 </>
               }
@@ -247,43 +250,56 @@ export default function BodyPage() {
               value={(alcoholG / GRAMS_PER_DRINK).toFixed(1)}
               unit=" drinks"
               under={
-                snap.alcohol.now >= 0.1 && (
+                alcoholIn && (
                   <>
                     {Math.round(snap.alcohol.now)} g · ~{snap.alcohol.promille.toFixed(2)} ‰
                   </>
                 )
               }
               spend={{
+                tail: true,
                 pace: <>{alcoholPerH} g/h</>,
-                means: <>Alcohol clears at a steady {alcoholPerH} g an hour at your weight, however much there is.</>,
+                means: (
+                  <>
+                    While there&apos;s plenty in you, alcohol clears at about {alcoholPerH} g an hour at your weight,
+                    however much there is. The last few grams go slower.
+                  </>
+                ),
               }}
               info={
                 <>
                   <p>
                     Worked out from the alcohol in what you&apos;ve logged. Unlike
-                    caffeine it clears at a steady rate, about{" "}
-                    {Math.round(snap.profile.weightKg * ALCOHOL_CLEARANCE_G_PER_KG_H)} g an hour at{" "}
-                    {Math.round(snap.profile.weightKg)} kg
+                    caffeine it clears at a steady pace while there&apos;s plenty,
+                    about {alcoholPerH} g an hour at {Math.round(snap.profile.weightKg)} kg
                     {snap.profile.weightKnown ? "" : " (assumed, no weight synced)"},
-                    however much is in you, which is why the fifth drink takes as
-                    long to clear as the first.
+                    which is why the fifth drink takes as long to clear as the
+                    first. Under about a third of a drink it goes by halves, every
+                    20 minutes or so.
                   </p>
                   <p>
-                    One drink (genstand) is {GRAMS_PER_DRINK} g. The ‰ is a rough
-                    Widmark estimate (r = {WIDMARK_R}); real values vary by ±30% with
-                    sex, food and body. Never use it to decide whether you can drive.
+                    One drink (genstand) is {GRAMS_PER_DRINK} g. The ‰ spreads what&apos;s
+                    in you over your body water, worked out from{" "}
+                    {snap.profile.sex && snap.profile.heightCm != null
+                      ? "your sex, height, age and weight"
+                      : snap.profile.sex
+                        ? "your sex and weight (your height and age in Settings make it closer)"
+                        : "your weight (your sex, height and age in Settings make it closer)"}
+                    . The pace is the one measured with food: on an empty stomach
+                    it is about a quarter slower, and people differ by a fifth or
+                    more. Never use it to decide whether you can drive.
                   </p>
                 </>
               }
             >
-              {snap.alcohol.now >= 0.1 && (
+              {alcoholIn && (
                 <Forecast>
                   Left alone: cleared{" "}
                   {snap.alcohol.goneAt == null ? "in over two days" : atTime(snap.alcohol.goneAt, now)}
                 </Forecast>
               )}
             </Head>
-            {(snap.alcohol.doses.length > 0 || snap.alcohol.now >= 0.1) && (
+            {(snap.alcohol.doses.length > 0 || alcoholIn) && (
               <LevelCurve
                 level={snap.alcohol}
                 now={now}
@@ -322,13 +338,13 @@ export default function BodyPage() {
                     keeps the baseline you start from.
                   </p>
                   <p>
-                    Roughly: 3–5 g a day fills it in about four weeks, a 20 g
-                    loading week in five or six days. Stop, and it drains back over
-                    four to six weeks (half in about {CREATINE.halfLifeDays} days).
-                    The line at {WORKING_PCT}% is roughly where it&apos;s working: the
-                    card tells you until when you stay over it if you stopped
-                    today. An average model: nobody&apos;s store is measured
-                    without a biopsy.
+                    By the biopsy studies: 3 g a day fills it in about four weeks,
+                    5 g in about two, a 20 g loading week in six days, and 2 g a
+                    day then keeps it full. Stop, and half of what you built up is
+                    gone in about {CREATINE.halfLifeDays} days. The line at{" "}
+                    {WORKING_PCT}% is roughly where it&apos;s working: the card tells
+                    you until when you stay over it if you stopped today. An
+                    average model: nobody&apos;s store is measured without a biopsy.
                   </p>
                 </>
               }
@@ -382,12 +398,15 @@ export default function BodyPage() {
                     Past 150 there&apos;s nothing more to gain.
                   </p>
                   <p>
-                    It starts from where an unsupplemented northern-European level
-                    sits at this time of year (around 70 in late summer, 40 by late
-                    winter, when the sun is too low to make any) and adds what
-                    you&apos;ve logged: each µg a day adds about{" "}
-                    {VITAMIN_D.nmolPerUgDaily} nmol/L once it settles, and half of
-                    it is gone {VITAMIN_D.halfLifeDays} days after you stop.
+                    It starts from where Danes who take no supplement sit at this
+                    time of year (around {Math.round(sunOnly.mean + sunOnly.swing)} in late
+                    summer, {Math.round(sunOnly.mean - sunOnly.swing)} by late winter, when the
+                    sun is too low to make any) and adds what you&apos;ve logged over
+                    the {VITAMIN_D.foodUgPerDay} µg a day an ordinary diet has. The
+                    first µg do the most: 10 µg a day holds it about{" "}
+                    {Math.round(vitaminDRise(10))} nmol/L higher, 20 µg about{" "}
+                    {Math.round(vitaminDRise(20))}, 50 µg about {Math.round(vitaminDRise(50))}.
+                    Half of it is gone {VITAMIN_D.halfLifeDays} days after you stop.
                   </p>
                   <p>
                     Sun habits, skin and weight move people a lot from the average,

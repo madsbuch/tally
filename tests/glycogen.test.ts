@@ -3,14 +3,16 @@ import { must } from "./helpers";
 import {
   DRAIN_FIT_MIN_READINGS,
   GLYCOGEN,
+  LIVER_KETOSIS,
   fitDrain,
+  liverCapG,
   liverEvidence,
   liverFast,
-  liverGives,
+  muscleCapG,
   muscleCostG,
   simulateGlycogen,
 } from "../src/lib/storeModels";
-import type { FuelReading, GlycogenPoint } from "../src/lib/storeModels";
+import type { FuelReading, GlycogenPoint, WorkoutBurn } from "../src/lib/storeModels";
 import type { Dose } from "../src/lib/bodyModel";
 
 const H = 3_600_000;
@@ -28,12 +30,15 @@ function meals(days: number, from = T0): Dose[] {
 const at = (points: GlycogenPoint[], t: number) => must(points.filter((p) => p.t <= t).pop(), `a point at or before ${t}`);
 
 /** Two fed days, then nothing: the fast starts at the last meal. */
-function fast(hours: number, opts: { drain?: number; readings?: FuelReading[]; pin?: boolean } = {}) {
+function fast(
+  hours: number,
+  opts: { drain?: number; readings?: FuelReading[]; pin?: boolean; workouts?: WorkoutBurn[] } = {},
+) {
   const carbs = meals(2);
   const lastMeal = must(carbs.at(-1), "last of carbs").at;
   const run = simulateGlycogen({
     carbs,
-    workouts: [],
+    workouts: opts.workouts ?? [],
     readings: opts.readings ?? [],
     fromMs: T0,
     toMs: lastMeal + hours * H,
@@ -58,16 +63,62 @@ describe("predicted ketones", () => {
     expect(Math.max(...points.map((p) => p.ketone))).toBeLessThan(0.3);
   });
 
-  test("climb through a fast the way a meter shows it", () => {
+  // Spec: BODY-34
+  test("climb through a fast the way fasts have been measured", () => {
     const { points, lastMeal } = fast(72);
     const k = (h: number) => at(points, lastMeal + h * H).ketone;
     expect(k(12)).toBeLessThan(0.3);
-    expect(k(24)).toBeGreaterThan(0.2);
-    expect(k(24)).toBeLessThan(1);
-    expect(k(48)).toBeGreaterThan(1.2);
-    expect(k(48)).toBeLessThan(3);
-    expect(k(72)).toBeGreaterThan(2.5);
-    expect(k(72)).toBeLessThan(4.5);
+    // Deru 2021: 0.5 mmol/L reached 21.07 h in (SD 2.95), and 19.19 mmol/L·h under the first 36 h (SD 2.59).
+    const reached = (must(points.find((p) => p.t > lastMeal && p.ketone >= 0.5), "0.5 mmol/L").t - lastMeal) / H;
+    expect(reached).toBeGreaterThan(21.07 - 2.95 / 2);
+    expect(reached).toBeLessThan(21.07 + 2.95 / 2);
+    const under36 = points
+      .filter((p) => p.t >= lastMeal && p.t < lastMeal + 36 * H)
+      .reduce((sum, p) => sum + p.ketone * (GLYCOGEN.stepMs / H), 0);
+    expect(under36).toBeGreaterThan(19.19 - 2.59);
+    expect(under36).toBeLessThan(19.19 + 2.59);
+    // That is where the liver passes the ketosis line.
+    expect(Math.abs(at(points, lastMeal + reached * H).liver - LIVER_KETOSIS)).toBeLessThan(0.05);
+    // Cahill's curves: 1.5 to 2.5 at two days, 3 to 4 at three.
+    expect(k(48)).toBeGreaterThan(1.5);
+    expect(k(48)).toBeLessThan(2.5);
+    expect(k(72)).toBeGreaterThan(3);
+    expect(k(72)).toBeLessThan(4);
+  });
+
+  // Spec: BODY-34
+  test("come sooner after a workout at the start of the fast", () => {
+    // Deru 2021: a meal with a quarter of the day's energy, 60% of it carbohydrate, starts the fast;
+    // on one of the two the meal's energy is then run off on a treadmill at 70% of heart-rate reserve.
+    const kcal = 660;
+    const run = (treadmill: boolean) => {
+      // Eating as usual up to five hours before it.
+      const carbs = [...meals(2), { at: T0 + 2 * 24 * H + H, amount: 90 }, { at: T0 + 2 * 24 * H + 6 * H, amount: 90 }];
+      const meal = T0 + 2 * 24 * H + 11 * H;
+      const { points } = simulateGlycogen({
+        carbs: [...carbs, { at: meal, amount: (kcal * 0.6) / 4 }],
+        workouts: treadmill ? [{ at: meal + H / 4, durationMin: 60, kcal, zone2Min: 0 }] : [],
+        readings: [],
+        fromMs: T0,
+        toMs: meal + 36 * H,
+        warmupFromMs: T0,
+        weightKg: 75,
+      });
+      const fasting = points.filter((p) => p.t >= meal);
+      return {
+        reached: (must(fasting.find((p) => p.ketone >= 0.5), "0.5 mmol/L").t - meal) / H,
+        under36: fasting.filter((p) => p.t < meal + 36 * H).reduce((sum, p) => sum + p.ketone * (GLYCOGEN.stepMs / H), 0),
+      };
+    };
+    const rest = run(false);
+    const ran = run(true);
+    // 17.5 h with the treadmill (SD 1.69) against 21.07 h without: 3.57 h sooner.
+    expect(Math.abs(ran.reached - 17.5)).toBeLessThan(1.69);
+    expect(rest.reached - ran.reached).toBeGreaterThan(1.5);
+    expect(rest.reached - ran.reached).toBeLessThan(5.5);
+    // 8.30 mmol/L·h more under the curve, anywhere from 1.94 to 14.82.
+    expect(ran.under36 - rest.under36).toBeGreaterThan(1.94);
+    expect(ran.under36 - rest.under36).toBeLessThan(14.82);
   });
 
   test("fall within hours of carbs", () => {
@@ -94,16 +145,17 @@ describe("readings", () => {
     expect(checks).toHaveLength(1);
     expect(must(checks[0], "check 0").predictedKetone).toBeLessThan(0.3);
     expect(must(checks[0], "check 0").liverBefore).toBeGreaterThan(0.5);
-    expect(must(checks[0], "check 0").liverAfter).toBeLessThan(0.1);
+    // A fast from full reads 1.5 mmol/L with the liver at 29%: no fuller than that, then.
+    expect(must(checks[0], "check 0").liverAfter).toBeCloseTo(0.29, 2);
     expect(at(points, t + H).ketone).toBeGreaterThan(1.3);
   });
 
-  test("a low ketone reading lifts a liver the model had empty", () => {
+  test("a low ketone reading lifts a liver the model had low", () => {
     const carbs = meals(2);
     const t = must(carbs.at(-1), "last of carbs").at + 40 * H;
     const { checks } = fast(41, { readings: [{ at: t, ketone: 0.1, glucose: 5.0 }] });
-    expect(must(checks[0], "check 0").liverBefore).toBeLessThan(0.1);
-    expect(must(checks[0], "check 0").liverAfter).toBeGreaterThan(0.3);
+    expect(must(checks[0], "check 0").liverBefore).toBeLessThan(0.3);
+    expect(must(checks[0], "check 0").liverAfter).toBeGreaterThan(LIVER_KETOSIS);
   });
 
   test("glucose says how far to trust the ketone strip", () => {
@@ -131,27 +183,88 @@ describe("readings", () => {
 });
 
 // Spec: BODY-29
+// Spec: BODY-34
 describe("the liver with nothing coming in", () => {
-  test("slows as it empties and runs out, by the figures its card gives", () => {
+  test("empties the way Rothman's fasting subjects did", () => {
+    const { points, lastMeal } = fast(70);
+    // Rothman 1991: 396 mmol/L four hours after the meal and 251 at 15 h (37% gone); then by the rates
+    // it reports, 52% gone at 22 h and 79% at 46 h; 83% gone at 64 h.
+    const full = at(points, lastMeal + 4 * H).liver;
+    const gone = (h: number) => 1 - at(points, lastMeal + h * H).liver / full;
+    expect(full).toBeGreaterThan(0.95);
+    expect(Math.abs(gone(15) - 0.37)).toBeLessThan(0.03);
+    expect(Math.abs(gone(22) - 0.52)).toBeLessThan(0.03);
+    expect(Math.abs(gone(46) - 0.79)).toBeLessThan(0.03);
+    expect(Math.abs(gone(64) - 0.83)).toBeLessThan(0.03);
+  });
+
+  test("slower the emptier it is, by the figures its card gives", () => {
+    /** µmol of glucose per kg a minute, as grams of glycogen an hour at 75 kg. */
+    const perHour = (umol: number) => ((umol * 162 * 60) / 1e6) * 75;
     for (const drain of [1, 1.3]) {
       const { points, lastMeal } = fast(70, { drain });
-      // Well after the last meal has been absorbed, so only the liver is paying.
-      const from = at(points, lastMeal + 8 * H);
-      const hoursTo = (level: number) =>
-        (must(points.find((p) => p.t > from.t && p.liver <= level), `the liver at ${level}`).t - from.t) / H;
-      const { perHourFull, halfGoneH, emptyH } = liverFast(drain);
-      expect(perHourFull).toBeCloseTo(5 * drain, 6);
-      // An hour of it, at the level it's at: the pace when full times √fullness.
-      const hourOn = at(points, from.t + H);
-      const mid = (from.liver + hourOn.liver) / 2;
-      expect((from.liver - hourOn.liver) * GLYCOGEN.liverCapG).toBeCloseTo(perHourFull * liverGives(mid), 1);
-      // The same course whatever the level it's entered at: √level of the way along it.
-      const along = Math.sqrt(from.liver);
-      expect(Math.abs(hoursTo(from.liver / 2) - along * halfGoneH)).toBeLessThan(0.75);
-      expect(Math.abs(hoursTo(0) - along * emptyH)).toBeLessThan(1.5);
-      // No fixed half-life: the second halving is quicker than the first.
-      expect(hoursTo(from.liver / 4) - hoursTo(from.liver / 2)).toBeLessThan(0.8 * hoursTo(from.liver / 2));
+      const cap = liverCapG(75);
+      const paces = liverFast(75, drain);
+      // Petersen 1996 (and the fall after Taylor's meal); what is left of Rothman's 4.3 over 22 h; his 1.7 and 0.3.
+      expect(paces.map((p) => p.perHour / drain)).toEqual([
+        expect.closeTo(perHour(5.8), 1),
+        expect.closeTo(perHour(3.26), 1),
+        expect.closeTo(perHour(1.7), 1),
+        expect.closeTo(perHour(0.3), 1),
+      ]);
+      // From full: under two-thirds in about nine hours, half gone in about 16, a fifth left at 40.
+      expect(paces[0].hoursFromFull * drain).toBeCloseTo(9.5, 0);
+      expect(paces[1].hoursFromFull * drain).toBeCloseTo(16.4, 0);
+      expect(paces[2].hoursFromFull * drain).toBeCloseTo(40.1, 0);
+      // The run keeps each pace while the liver is over its line, once the last meal is absorbed.
+      const settled = points.filter((p) => p.t > lastMeal + 10 * H);
+      for (const [level, pace] of [
+        [0.55, paces[1]],
+        [0.4, paces[2]],
+        [0.3, paces[2]],
+        [0.15, paces[3]],
+      ] as const) {
+        const from = settled.find((p) => p.liver <= level);
+        if (!from || from.t + H > must(points.at(-1), "last point").t) continue;
+        expect((from.liver - at(points, from.t + H).liver) * cap).toBeCloseTo(pace.perHour, 1);
+      }
+      // And passes each line when the card says, counted from the half-way one.
+      const half = must(settled.find((p) => p.liver <= paces[1].over), "the liver under half").t;
+      const fifth = must(settled.find((p) => p.liver <= paces[2].over), "the liver under a fifth").t;
+      expect(Math.abs((fifth - half) / H - (paces[2].hoursFromFull - paces[1].hoursFromFull))).toBeLessThan(0.6);
     }
+  });
+
+  test("holds what a body its size does", () => {
+    expect(liverCapG(70)).toBeCloseTo(101.5, 1);
+    expect(liverFast(90)[0].perHour / liverFast(60)[0].perHour).toBeCloseTo(1.5, 6);
+  });
+});
+
+// Spec: BODY-34
+describe("a meal", () => {
+  test("puts about a fifth of its carbohydrate into the liver, as Taylor measured", () => {
+    const base = { workouts: [], readings: [], fromMs: T0, warmupFromMs: T0, weightKg: 70 };
+    // A night's fast first: Taylor's subjects started at 207 mmol/L, 52% of Rothman's full.
+    const night = simulateGlycogen({ ...base, carbs: [], toMs: T0 + 40 * H }).points;
+    const meal = must(night.find((p) => p.liver <= 0.52), "the liver at 52%").t;
+    const after = simulateGlycogen({ ...base, carbs: [{ at: meal, amount: 138 }], toMs: meal + 12 * H }).points.filter((p) => p.t >= meal);
+    const peak = after.reduce((top, p) => (p.liver > top.liver ? p : top));
+    // Taylor 1996: up to 316 mmol/L (80%) five hours after a meal with 138 g of carbohydrate: 19% of it.
+    const storedG = (peak.liver - 0.52) * liverCapG(70);
+    expect(storedG / 138).toBeGreaterThan(0.16);
+    expect(storedG / 138).toBeLessThan(0.2);
+    expect((peak.t - meal) / H).toBeGreaterThan(4);
+    expect((peak.t - meal) / H).toBeLessThan(5.5);
+  });
+
+  test("an ordinary day's eating leaves the liver full by evening and two-thirds full by morning", () => {
+    const { points } = simulateGlycogen({ carbs: meals(4), workouts: [], readings: [], fromMs: T0, toMs: T0 + 4 * 24 * H, warmupFromMs: T0, weightKg: 75 });
+    const day3 = points.filter((p) => p.t >= T0 + 2 * 24 * H && p.t < T0 + 3 * 24 * H).map((p) => p.liver);
+    expect(Math.max(...day3)).toBeGreaterThan(0.95);
+    // Measured after a night's fast: 207 to 270 mmol/L, 52 to 68% of 396.
+    expect(Math.min(...day3)).toBeGreaterThan(0.52);
+    expect(Math.min(...day3)).toBeLessThan(0.75);
   });
 });
 
@@ -222,6 +335,25 @@ describe("muscle", () => {
       return run.muscleRefilledG;
     };
     expect(refilled(3)).toBeGreaterThan(refilled(1) * 1.2);
+  });
+
+  // Spec: BODY-34
+  test("holds more in a man than in a woman of the same weight", () => {
+    // Janssen 2000: muscle is 38% of a man's weight and 31% of a woman's.
+    expect(muscleCapG(75, "male")).toBeCloseTo(6.6 * 75, 6);
+    expect(muscleCapG(75, "female")).toBeCloseTo(5.3 * 75, 6);
+    expect(muscleCapG(75, "male") / muscleCapG(75, "female")).toBeCloseTo(38.4 / 30.6, 1);
+    expect(muscleCapG(75)).toBeCloseTo(6 * 75, 6);
+    const run = (sex: "male" | "female") => simulateGlycogen({ ...base, sex, carbs: meals(1), workouts: [], toMs: T0 + 24 * H });
+    expect(run("male").muscleCapG).toBeGreaterThan(run("female").muscleCapG);
+  });
+
+  // Spec: BODY-34
+  test("a workout burns carbohydrate by how hard it is", () => {
+    // van Loon 2001: carbohydrate gave about half the energy at 55% of maximal power and three quarters at 75%.
+    const hour = { at: 0, durationMin: 60, kcal: 600 };
+    expect(muscleCostG({ ...hour, zone2Min: 60 })).toBeCloseTo(((600 * 0.5) / 4) * 0.8, 6);
+    expect(muscleCostG({ ...hour, zone2Min: 0 })).toBeCloseTo(((600 * 0.75) / 4) * 0.8, 6);
   });
 
   test("an easy session costs less than a hard one of the same energy", () => {

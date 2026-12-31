@@ -18,8 +18,9 @@ import {
   KETONES,
   LIVER_KETOSIS,
   liverFast,
-  liverGives,
+  loadHalfLifeDays,
   OMEGA3,
+  omega3Rise,
   OMEGA3_BANDS,
   OMEGA3_TARGET,
   RESERVE_CAP,
@@ -64,32 +65,26 @@ type Snap = BodySnapshot;
 
 // Spec: BODY-29
 /**
- * How a store is spent, for the head of its card. Which of the three it is
+ * How a store is spent, for the head of its card. Which of the two it is
  * decides both the drawing and what the figure is, so a card can't pair one
  * with the other's:
- *  - `pace`: spent at the same pace however much is there. The straight line,
- *    and the pace.
+ *  - `pace`: spent at a pace that doesn't depend on how much is there. The
+ *    straight line, and the pace (`tail`: that pace holds while there's
+ *    plenty and slows once little is left; the line bends into a tail).
  *  - `halfLife`: spent slower the less there is, halving at a fixed interval.
  *    The curve, and the half-life, marked t½ (`floor`: it halves toward a
  *    floor, not to empty).
- *  - `rule`: spent slower the less there is, by a rule of its own with no
- *    fixed half-life. The curve, and the rule written out.
  * `means` says it in a sentence.
  */
-export type Spend = { means: ReactNode } & (
-  | { pace: ReactNode }
-  | { halfLife: ReactNode; floor?: true }
-  | { rule: ReactNode }
-);
+export type Spend = { means: ReactNode } & ({ pace: ReactNode; tail?: true } | { halfLife: ReactNode; floor?: true });
 
 function spendShape(spend: Spend): SpendShape {
-  if ("pace" in spend) return "steady";
-  return "halfLife" in spend && spend.floor ? "toward" : "slowing";
+  if ("pace" in spend) return spend.tail ? "tailing" : "steady";
+  return spend.floor ? "toward" : "slowing";
 }
 
 function spendFigure(spend: Spend): ReactNode {
-  if ("pace" in spend) return spend.pace;
-  return "halfLife" in spend ? <>t½ {spend.halfLife}</> : spend.rule;
+  return "pace" in spend ? spend.pace : <>t½ {spend.halfLife}</>;
 }
 
 // Spec: BODY-29
@@ -449,12 +444,13 @@ export function BetaAlanineCard({ snap }: { snap: Snap }) {
               creatine it works by filling a store, not by the day&apos;s dose.
             </p>
             <p>
-              4–6 g a day (split, to avoid the tingle) raises carnosine about
-              40–60% in four weeks and up to ~{BETA_ALANINE.maxRisePct}% by ten.
-              Stop and it drifts back over three to four months. 100% here is
-              the most it can rise; the line marks +{working}%, roughly where
-              studies see the benefit. Logged as beta_alanine_g on a supplement
-              or pre-workout.
+              In biopsies, 3.2 g a day (split, to avoid the tingle) raised
+              carnosine about 40% in four weeks, 6.4 g about 60%, and about 80%
+              by ten. Stop and it drifts back over three to four months. 100%
+              here is the most it rose on 6.4 g a day for half a year, about
+              +{BETA_ALANINE.maxRisePct}%; the line marks +{working}%, roughly
+              where studies see the benefit. Logged as beta_alanine_g on a
+              supplement or pre-workout.
             </p>
           </>
         }
@@ -492,7 +488,6 @@ export function Omega3Card({ snap }: { snap: Snap }) {
   const o = snap.omega3;
   // Spec: BODY-31
   const pace = o.avg30 >= 0.05 ? `At ${o.avg30.toFixed(2)} g a day: settles at ${o.settles.toFixed(1)}%` : null;
-  const floor = Math.max(1, OMEGA3.baselinePct + o.offset);
   const forecast = nothingMore(o.index, o.ahead, nextLine(o.index, [[OMEGA3_TARGET, `${OMEGA3_TARGET}%`], [4, "4%"]]));
   return (
     <div className="card level-card">
@@ -510,13 +505,15 @@ export function Omega3Card({ snap }: { snap: Snap }) {
               slowly.
             </p>
             <p>
-              Without fish or fish oil most people sit around{" "}
-              {OMEGA3.baselinePct}%; each gram a day of EPA + DHA settles it
-              about {OMEGA3.pctPerGDaily} points higher. Plant omega-3 (flax,
-              chia, walnuts) is ALA and barely counts. A portion of salmon has
-              roughly 1.5–2 g; a standard fish-oil capsule 0.3 g.
+              People who eat little fish sit around {OMEGA3.baselinePct}%. The
+              first gram does the most: half a gram a day of EPA + DHA settles
+              it about {omega3Rise(0.5).toFixed(1)} points higher, 1 g about{" "}
+              {omega3Rise(1).toFixed(1)}, 2 g about {omega3Rise(2).toFixed(1)}.
+              Plant omega-3 (flax, chia, walnuts) is ALA and barely counts. A
+              portion of salmon has roughly 1.5–2 g; a standard fish-oil
+              capsule 0.3 g.
             </p>
-            {o.index < OMEGA3_TARGET && (
+            {o.index < OMEGA3_TARGET && o.gramsForTarget != null && (
               <p>
                 About {o.gramsForTarget.toFixed(1)} g EPA + DHA a day would settle it at {OMEGA3_TARGET}%.
               </p>
@@ -535,7 +532,7 @@ export function Omega3Card({ snap }: { snap: Snap }) {
           means: (
             <>
               Half of what you take is gone in {OMEGA3.halfLifeDays} days. With none, the index settles around{" "}
-              {floor.toFixed(1)}%.
+              {o.floor.toFixed(1)}%.
             </>
           ),
         }}
@@ -573,6 +570,15 @@ export function FerritinCard({ snap }: { snap: Snap }) {
   // Spec: BODY-31
   const pace = f.avg30 > 0 ? `At ${f.avg30.toFixed(1)} mg a day: settles at ${Math.round(f.settles)}` : null;
   const forecast = nothingMore(f.level, f.ahead, nextLine(f.level, [[50, "50"], [30, "30"]]));
+  // Spec: BODY-34
+  const loss = Number(f.lossMgPerDay.toFixed(1));
+  const [at15, at30, at60] = FERRITIN.groups[f.group].absorbed.map((a) => Math.round(a * 100));
+  const lossWords = {
+    men: "",
+    women: ", typical periods included (they differ a lot)",
+    womenAfter: "",
+    anyone: ", midway between a man's and a menstruating woman's (your sex in Settings picks)",
+  }[f.group];
   return (
     <div className="card level-card">
       <Head
@@ -589,11 +595,11 @@ export function FerritinCard({ snap }: { snap: Snap }) {
             </p>
             <p>
               The body absorbs more iron when the store is low and less when
-              it&apos;s full, so here absorption slides from ~17% to ~7%. The
-              store loses about {FERRITIN.lossMgPerDay} mg a day, more with
-              periods or blood donation, which the app doesn&apos;t know. Iron
-              from meat absorbs better than from plants, and tea or coffee with
-              a meal cuts it.
+              it&apos;s full: about {at15}% of what you eat at a ferritin of
+              15, {at30}% at 30, {at60}% at 60, less above. The store loses
+              about {loss} mg a day{lossWords}, more with blood donation, which
+              the app doesn&apos;t know. Iron from meat absorbs better than
+              from plants, and tea or coffee with a meal cuts it.
             </p>
             {f.level < 50 && (
               <p>
@@ -610,13 +616,8 @@ export function FerritinCard({ snap }: { snap: Snap }) {
           </>
         }
         spend={{
-          pace: <>{FERRITIN.lossMgPerDay} mg iron/d</>,
-          means: (
-            <>
-              The store loses about {FERRITIN.lossMgPerDay} mg of iron a day. Ferritin falls when you absorb less than
-              that.
-            </>
-          ),
+          pace: <>{loss} mg iron/d</>,
+          means: <>The store loses about {loss} mg of iron a day. Ferritin falls when you absorb less than that.</>,
         }}
       >
         <Status label={f.band.label} tone={f.band.tone} />
@@ -763,7 +764,7 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
   // One line among what the card reads now; the rest is its help.
   let caption: string;
   if (!g.hasData) caption = "No carbs or workouts logged in the last few days.";
-  else if (g.ketosisAt != null && g.ketosisAt <= now) caption = `Liver low: running on fat, ketones around ${g.ketone.toFixed(1)}.`;
+  else if (g.ketosisAt != null && g.ketosisAt <= now) caption = `Liver under half: ketones around ${g.ketone.toFixed(1)}.`;
   else if (g.ketosisAt != null) caption = "";
   else caption = "Plenty in the liver for the next day.";
   const forecast =
@@ -771,9 +772,11 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
       ? `Left alone: under ${pct}% ${atTime(g.ketosisAt, now)}`
       : null;
 
-  // With nothing coming in: at the textbook's pace, or this liver's where ketone readings have fitted one.
-  const fasting = liverFast(g.fit?.drain ?? 1);
-  const paceAt = (full: number) => Number((fasting.perHourFull * liverGives(full)).toFixed(1));
+  // With nothing coming in: at the measured paces, or this liver's where ketone readings have fitted one.
+  // Spec: BODY-34
+  const [first, second, third] = liverFast(snap.profile.weightKg, g.fit?.drain ?? 1);
+  const gh = (v: number) => Number(v.toFixed(1));
+  const share = (v: number) => Math.round(v * 100);
 
   const hasReadings = g.checks.some((c) => c.reading.ketone != null);
   const ketonePeak = Math.max(
@@ -789,13 +792,15 @@ export function GlycogenCard({ snap }: { snap: Snap }) {
         unit="% liver"
         info={<GlycogenInfo snap={snap} />}
         spend={{
-          rule: <>{paceAt(1)} g/h × √full</>,
+          tail: true,
+          pace: <>{gh(first.perHour)} g/h</>,
           means: (
             <>
-              Between meals the liver gives up about {paceAt(1)} g an hour times the square root of how full it is:{" "}
-              {paceAt(0.5)} at half full, {paceAt(0.25)} at a quarter. Left alone, a full liver is half gone in
-              about {Math.round(fasting.halfGoneH)} hours and empty in about {Math.round(fasting.emptyH)}. Muscle
-              glycogen is only spent by workouts.
+              Between meals the liver gives up about {gh(first.perHour)} g an hour while it&apos;s over{" "}
+              {share(first.over)}% full, {gh(second.perHour)} down to {share(second.over)}%, {gh(third.perHour)} down to{" "}
+              {share(third.over)}%, and almost none below: by then the body makes its glucose new. Left alone, a full
+              liver is half gone in about {Math.round(second.hoursFromFull)} hours. Muscle glycogen is only spent by
+              workouts.
             </>
           ),
         }}
@@ -899,13 +904,13 @@ function GlycogenInfo({ snap }: { snap: Snap }) {
     <>
       <h3>Right now</h3>
       <p>
-        <strong>Liver {Math.round(g.liver * 100)}%</strong>, about {Math.round(g.liver * GLYCOGEN.liverCapG)} of{" "}
-        {GLYCOGEN.liverCapG} g. A ketone strip should read around{" "}
+        <strong>Liver {Math.round(g.liver * 100)}%</strong>, about {Math.round(g.liver * g.liverCapG)} of{" "}
+        {Math.round(g.liverCapG)} g. A ketone strip should read around{" "}
         <strong>{g.ketone.toFixed(1)} mmol/L</strong>.{" "}
         {g.ketosisAt == null
           ? `It stays over ${pct}% for the next day.`
           : g.ketosisAt <= now
-            ? `It's under ${pct}%, so the body is leaning on fat.`
+            ? `It's under ${pct}%, where ketones climb.`
             : `With no more carbs it drops under ${pct}% around ${clockDay(g.ketosisAt, now)}.`}
       </p>
       <p>{reading}</p>
@@ -918,16 +923,16 @@ function GlycogenInfo({ snap }: { snap: Snap }) {
           : `${n} workout${n === 1 ? "" : "s"} took about ${Math.round(g.muscleBurnedG)} g`}{" "}
         and carbs put back about {refilled} g.{" "}
         {short < 10
-          ? "It's full: more carbs go to the liver, then to fat."
+          ? "It's full: more carbs are burned, or stored as fat."
           : `It's about ${short} g short of full; a hard hour would take about ${Math.round(hardHourG)} g more, down to ${afterHard}%.`}
       </p>
 
       <h3>The liver</h3>
       <p>
-        About {GLYCOGEN.liverCapG} g of carbohydrate, which keeps your blood sugar up between meals. Net carbs you
-        log refill it; your brain draws on it at about {GLYCOGEN.demandGPerH} g an hour, less as it empties: an
-        overnight fast leaves it about half full, a day-long one nearly empty. Under {pct}% the body leans on fat and
-        ketones climb: that&apos;s the dotted line on the chart.
+        About {Math.round(g.liverCapG)} g of carbohydrate at your weight, which keeps your blood sugar up between
+        meals. About a fifth of the net carbs you log goes into it. Between meals it empties the way fasting livers
+        were measured to: a night leaves it about three-quarters full, a day under half, two days a fifth. From the start
+        the body makes most of its glucose new. Under {pct}% ketones climb: that&apos;s the dotted line on the chart.
       </p>
 
       <h3>Your meter</h3>
@@ -950,10 +955,11 @@ function GlycogenInfo({ snap }: { snap: Snap }) {
 
       <h3>Muscle</h3>
       <p>
-        About {GLYCOGEN.musclePerKg} g per kg of body weight, which only the muscle itself can use. It moves two
-        ways. A workout takes carbohydrate out of it: about {Math.round(GLYCOGEN.carbShareZone2 * 100)}% of the
-        energy in zone 2, {Math.round(GLYCOGEN.carbShareHard * 100)}% when it&apos;s hard, more for sprints. Carbs
-        beyond what the brain and liver take put it back, faster the emptier it is: about a day of carb-heavy eating
+        About {GLYCOGEN.musclePerKg[snap.profile.sex ?? "anyone"]} g per kg of body weight, which only the muscle
+        itself can use. It moves two ways. A workout takes carbohydrate out of it: about{" "}
+        {Math.round(GLYCOGEN.carbShareZone2 * 100)}% of the energy in zone 2,{" "}
+        {Math.round(GLYCOGEN.carbShareHard * 100)}% when it&apos;s hard, more for sprints. Carbs beyond what the body
+        gets through and the liver stores put it back, faster the emptier it is: about a day of carb-heavy eating
         after a hard session, two of eating normally. Rest and fasting leave it alone.
       </p>
       <p>
@@ -1049,9 +1055,8 @@ export function TrainingCard({ snap }: { snap: Snap }) {
   const acute = fromGarmin ? (g?.acute ?? 0) : t.fatigue * TRAINING.weekly;
   const chronic = fromGarmin ? (g?.chronic ?? 0) : t.fitness * TRAINING.weekly;
   const uncounted = t.workouts28 - t.garminCounted;
-  // An average over n days that stops being fed halves in n × ln 2.
-  const chronicHalf = Math.round(TRAINING.fitnessDays * Math.LN2);
-  const acuteHalf = Math.round(TRAINING.fatigueDays * Math.LN2);
+  const chronicHalf = Math.round(loadHalfLifeDays(TRAINING.fitnessDays));
+  const acuteHalf = Math.round(loadHalfLifeDays(TRAINING.fatigueDays));
   // Spec: BODY-30
   const easingAt = t.ratio != null && t.ratio >= EASING_RATIO ? t.ratioAhead.findIndex((r) => r != null && r < EASING_RATIO) : -1;
   const easing = easingAt < 0 ? null : easingAt + 1;
@@ -1083,9 +1088,10 @@ export function TrainingCard({ snap }: { snap: Snap }) {
             </p>
             <p>
               The number is acute ÷ chronic. 0.8–1.3 is building steadily; over
-              1.5 is a jump your body hasn&apos;t been prepared for, when
-              injuries and illness are more likely; under 0.8 you&apos;re easing
-              off (good before a race, losing fitness if it lasts).
+              1.5 is a jump your body hasn&apos;t been prepared for (in team
+              sports injuries were likelier after one, though nobody has shown
+              that steering by the ratio prevents them); under 0.8 you&apos;re
+              easing off (good before a race, losing fitness if it lasts).
             </p>
             <p>
               When Garmin has sent its own acute and chronic load (with the

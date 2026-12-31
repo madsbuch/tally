@@ -54,7 +54,9 @@ import {
   DEFAULT_CAFFEINE_HALF_LIFE_H,
   DEFAULT_WEIGHT_KG,
   HOUR_MS,
+  alcoholClearedG,
   alcoholKinetics,
+  alcoholMaxPerHour,
   caffeineKinetics,
   CREATINE_WORKING,
   creatineDaysTo,
@@ -68,7 +70,8 @@ import {
   VITAMIN_D_TARGET,
   vitaminDBand,
   vitaminDBaseline,
-  vitaminDContribution,
+  vitaminDIntake,
+  vitaminDRise,
   vitaminDUgFor,
   whenBelow,
 } from "./bodyModel";
@@ -79,7 +82,6 @@ import {
   FERRITIN_BANDS,
   LIVER_KETOSIS,
   MUSCLE_BANDS,
-  OMEGA3,
   OMEGA3_BANDS,
   OMEGA3_TARGET,
   RESERVES,
@@ -96,6 +98,7 @@ import {
   ferritinSteady,
   fitDrain,
   ironFor,
+  ironGroup,
   ketoneSeries,
   liverBelowAt,
   liverSeries,
@@ -115,6 +118,7 @@ import {
 } from "./storeModels";
 import type {
   Band,
+  IronGroup,
   DailyIntake,
   DrainFit,
   FuelReading,
@@ -676,7 +680,11 @@ export interface BodySnapshot {
   };
   alcohol: HourlyLevel & {
     promille: number;
-    /** When it's all cleared; `at` when there's none. */
+    /** Grams an hour it clears at while there's plenty. */
+    perHour: number;
+    /** Grams under which it counts as cleared: the ‰ reads 0.00. */
+    clearedG: number;
+    /** When it's cleared; `at` when it already is. */
     goneAt: number | null;
   };
   /** The last tracked days' calories against the target; null = no target set, or today marked incomplete. */
@@ -744,8 +752,10 @@ export interface BodySnapshot {
     offset: number;
     /** Where the index settles at `avg30`. */
     settles: number;
-    /** g a day of EPA + DHA that settle it at the 8% target. */
-    gramsForTarget: number;
+    /** Where it settles with none at all. */
+    floor: number;
+    /** g a day of EPA + DHA that settle it at the 8% target; null when no amount does. */
+    gramsForTarget: number | null;
   };
   ferritin: {
     /** Estimated ferritin, µg/L. */
@@ -761,6 +771,9 @@ export interface BodySnapshot {
     settles: number;
     /** mg a day that settle it at 50 µg/L. */
     ironForGood: number;
+    /** Whose absorption and losses the estimate uses, and what that store loses a day, mg. */
+    group: IronGroup;
+    lossMgPerDay: number;
   };
   betaAlanine: {
     /** 0..1 of the most carnosine can rise. */
@@ -787,6 +800,8 @@ export interface BodySnapshot {
   glycogen: {
     /** 0..1 of a full liver / muscle store. */
     liver: number;
+    /** A full liver, g. */
+    liverCapG: number;
     muscle: number;
     /** What's in the muscle and what a full store holds, g. */
     muscleG: number;
@@ -881,9 +896,10 @@ export function snapshotOf(
 
   const ck = caffeineKinetics(profile.caffeineHalfLifeH);
   const cDoses = recentDoses(intake.caffeine, atMs);
-  const ak = alcoholKinetics(profile.weightKg);
+  const ak = alcoholKinetics(profile);
   const aDoses = recentDoses(intake.alcohol, atMs);
   const alcoholNow = levelAt(aDoses, ak, atMs);
+  const clearedG = alcoholClearedG(profile);
 
   const day = todayStr(new Date(atMs));
   const creatineDays = daily(intake.creatineByDay, day, STORE_DAYS);
@@ -915,9 +931,10 @@ export function snapshotOf(
       doses: inWindow(aDoses),
       from,
       to,
-      promille: promille(alcoholNow, profile.weightKg),
-      // "Gone" is under a tenth of a gram, not exactly zero.
-      goneAt: whenBelow(aDoses, ak, 0.1, atMs),
+      promille: promille(alcoholNow, profile),
+      perHour: alcoholMaxPerHour(profile),
+      clearedG,
+      goneAt: whenBelow(aDoses, ak, clearedG, atMs),
     },
     calories: caloriesOf(intake, profile, day, atMs),
     protein: proteinOf(intake, profile, atMs, from, to),
@@ -1048,7 +1065,8 @@ function loggedDaily(intake: Intake, map: Map<string, number>, endDay: string, c
 function omega3Of(intake: Intake, profile: BodyProfile, day: string): BodySnapshot["omega3"] {
   const count = storeDays(profile, day);
   const days = loggedDaily(intake, intake.byDay.epa_dha_g, day, count);
-  const model = omega3Index(days);
+  const run = omega3Index(days, FORECAST_DAYS);
+  const model = run.slice(0, count);
   const test = profile.labs.omega3;
   const offset = test ? test.value - (model[count - 1 - daysBetween(test.day, day)] ?? 0) : 0;
   const series = model.slice(-STORE_SHOWN_DAYS).map((v) => Math.max(1, v + offset));
@@ -1058,10 +1076,12 @@ function omega3Of(intake: Intake, profile: BodyProfile, day: string): BodySnapsh
     index,
     band: bandOf(OMEGA3_BANDS, index),
     series,
-    ahead: halvingAhead(index, OMEGA3.halfLifeDays, Math.max(1, omega3Steady(0) + offset)),
+    // The model run on with nothing coming in: the week's average runs out, then it halves toward its floor.
+    ahead: run.slice(count).map((v) => Math.max(1, v + offset)),
     avg30,
     test,
     offset,
+    floor: Math.max(1, omega3Steady(0) + offset),
     settles: Math.max(1, omega3Steady(avg30) + offset),
     gramsForTarget: omega3GramsFor(OMEGA3_TARGET, offset),
   };
@@ -1072,7 +1092,10 @@ function ferritinOf(intake: Intake, profile: BodyProfile, day: string): BodySnap
   const days = loggedDaily(intake, intake.byDay.iron_mg, day, count);
   const test = profile.labs.ferritin;
   const pinAt = test ? { i: count - 1 - daysBetween(test.day, day), value: test.value } : undefined;
-  const all = ferritinSeries(days, undefined, pinAt);
+  // Spec: BODY-34
+  const group = ironGroup(profile.sex, profile.ageYears);
+  const lossMgPerDay = FERRITIN.groups[group].lossMgPerDay;
+  const all = ferritinSeries(days, group, undefined, pinAt);
   const series = all.slice(-STORE_SHOWN_DAYS);
   const level = series[series.length - 1] ?? 0;
   const avg30 = meanLogged(days.slice(-30));
@@ -1081,11 +1104,13 @@ function ferritinOf(intake: Intake, profile: BodyProfile, day: string): BodySnap
     band: bandOf(FERRITIN_BANDS, level),
     series,
     // Nothing absorbed, the daily loss goes on (ferritinSeries).
-    ahead: steadyAhead(level, FERRITIN.lossMgPerDay / FERRITIN.mgPerUgL, 1),
+    ahead: steadyAhead(level, lossMgPerDay / FERRITIN.mgPerUgL, 1),
     avg30,
     test,
-    settles: ferritinSteady(avg30),
-    ironForGood: ironFor(50),
+    settles: ferritinSteady(avg30, group),
+    ironForGood: ironFor(50, group),
+    group,
+    lossMgPerDay,
   };
 }
 
@@ -1134,10 +1159,10 @@ const drainFits = new WeakMap<Intake, Map<string, DrainFit | null>>();
  * for count: on each of the days leading up to one, something was logged or a
  * fast was running — otherwise an unlogged day would pass for a fasted one.
  */
-function drainFitOf(intake: Intake, weightKg: number, atMs: number): DrainFit | null {
+function drainFitOf(intake: Intake, { weightKg, sex }: BodyProfile, atMs: number): DrainFit | null {
   const day = todayStr(new Date(atMs));
   const past = intake.readings.filter((r) => r.ketone != null && r.at <= atMs);
-  const key = `${day}:${past.length}:${weightKg}`;
+  const key = `${day}:${past.length}:${weightKg}:${sex ?? ""}`;
   let cache = drainFits.get(intake);
   if (!cache) drainFits.set(intake, (cache = new Map<string, DrainFit | null>()));
   const hit = cache.get(key);
@@ -1160,6 +1185,7 @@ function drainFitOf(intake: Intake, weightKg: number, atMs: number): DrainFit | 
       toMs: atMs,
       warmupFromMs: warm,
       weightKg,
+      sex,
     },
     usable,
   );
@@ -1180,7 +1206,7 @@ function glycogenOf(intake: Intake, profile: BodyProfile, atMs: number): BodySna
     (w) => w.at >= warm && w.at <= atMs && (intake.loggedDays.has(w.day) || intake.fastedDays.has(w.day)),
   );
   const readings = intake.readings.filter((r) => r.at >= warm && r.at <= atMs);
-  const fit = drainFitOf(intake, profile.weightKg, atMs);
+  const fit = drainFitOf(intake, profile, atMs);
   const muscleSince = atMs - MUSCLE_SHOWN_DAYS * DAY_MS;
   // The chart's window is the last day; muscle's story is the last few.
   const run = simulateGlycogen({
@@ -1192,6 +1218,7 @@ function glycogenOf(intake: Intake, profile: BodyProfile, atMs: number): BodySna
     toMs: to,
     warmupFromMs: warm,
     weightKg: profile.weightKg,
+    sex: profile.sex,
     drain: fit?.drain ?? 1,
   });
   const points = run.points.filter((p) => p.t >= from);
@@ -1201,6 +1228,7 @@ function glycogenOf(intake: Intake, profile: BodyProfile, atMs: number): BodySna
   const series = liverSeries(points);
   return {
     liver: nowPoint?.liver ?? 0,
+    liverCapG: run.liverCapG,
     muscle: nowPoint?.muscle ?? 0,
     muscleG: (nowPoint?.muscle ?? 0) * run.muscleCapG,
     muscleCapG: run.muscleCapG,
@@ -1335,7 +1363,9 @@ const PROJECT_DAYS = 60;
 function vitaminDOf(intake: Intake, profile: BodyProfile, day: string): BodySnapshot["vitaminD"] {
   const count = storeDays(profile, day);
   const ug = daily(intake.vitaminDByDay, day, count);
-  const contrib = vitaminDContribution(ug);
+  const taken = vitaminDIntake(ug);
+  const contrib = { series: taken.series.map(vitaminDRise), now: vitaminDRise(taken.now) };
+  const baselineAt = (d: string) => vitaminDBaseline(noonOf(d), profile.sex);
   const dayAt = (i: number) => shiftDay(day, i - count + 1);
 
   const test = profile.labs.vitaminD;
@@ -1343,22 +1373,25 @@ function vitaminDOf(intake: Intake, profile: BodyProfile, day: string): BodySnap
   if (test) {
     const i = count - 1 - daysBetween(test.day, day);
     const atTest = contrib.series[i] ?? 0;
-    offset = test.value - vitaminDBaseline(noonOf(test.day)) - atTest;
+    offset = test.value - baselineAt(test.day) - atTest;
   }
   const levelOf = (base: number, c: number) => Math.max(c, base + offset + c, 5);
 
   const series = contrib.series
     .slice(-STORE_SHOWN_DAYS)
-    .map((c, j) => levelOf(vitaminDBaseline(noonOf(dayAt(count - STORE_SHOWN_DAYS + j))), c));
-  const baseNow = vitaminDBaseline(noonOf(day));
+    .map((c, j) => levelOf(baselineAt(dayAt(count - STORE_SHOWN_DAYS + j)), c));
+  const baseNow = baselineAt(day);
   const level = levelOf(baseNow, contrib.now);
 
   const avg30 = ug.slice(-30).reduce((a, b) => a + b, 0) / 30;
   const keep = Math.pow(0.5, PROJECT_DAYS / VITAMIN_D.halfLifeDays);
-  const cLater = contrib.now * keep + (1 - keep) * VITAMIN_D.nmolPerUgDaily * avg30;
+  const cLater = vitaminDRise(taken.now * keep + (1 - keep) * avg30);
   const projectedDay = shiftDay(day, PROJECT_DAYS);
-  const contribAhead = halvingAhead(contrib.now, VITAMIN_D.halfLifeDays);
-  const ahead = contribAhead.map((c, i) => levelOf(vitaminDBaseline(noonOf(shiftDay(day, i + 1))), c));
+  // With nothing more taken it's the intake the level reflects that halves;
+  // the level follows it down the dose-response curve.
+  const ahead = halvingAhead(taken.now, VITAMIN_D.halfLifeDays).map((u, i) =>
+    levelOf(baselineAt(shiftDay(day, i + 1)), vitaminDRise(u)),
+  );
 
   return {
     level,
@@ -1370,10 +1403,10 @@ function vitaminDOf(intake: Intake, profile: BodyProfile, day: string): BodySnap
     avg30,
     test,
     offset,
-    projected: levelOf(vitaminDBaseline(noonOf(projectedDay)), cLater),
+    projected: levelOf(baselineAt(projectedDay), cLater),
     projectedDay,
-    ugForEnough: vitaminDUgFor(VITAMIN_D_ENOUGH, offset),
-    ugForTarget: vitaminDUgFor(VITAMIN_D_TARGET, offset),
+    ugForEnough: vitaminDUgFor(VITAMIN_D_ENOUGH, offset, profile.sex),
+    ugForTarget: vitaminDUgFor(VITAMIN_D_TARGET, offset, profile.sex),
   };
 }
 
@@ -1394,7 +1427,7 @@ export function levelsAt(
   moments: number[],
 ): { caffeineMg: number; alcoholG: number }[] {
   const ck = caffeineKinetics(profile.caffeineHalfLifeH);
-  const ak = alcoholKinetics(profile.weightKg);
+  const ak = alcoholKinetics(profile);
   return moments.map((t) => ({
     caffeineMg: levelAt(recentDoses(intake.caffeine, t), ck, t),
     alcoholG: levelAt(recentDoses(intake.alcohol, t), ak, t),
