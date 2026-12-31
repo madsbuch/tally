@@ -105,11 +105,38 @@ export interface FastingStage {
   blurb: string;
 }
 
+// Spec: FST-7
 /**
- * Approximate stage timings drawn from fasting research (much of it animal
- * studies). The real transitions are gradual and shift by hours with the size
- * of the last meal, activity, and individual metabolism — a map, not a
- * measurement.
+ * What has been measured in people who fasted, by hours since the last meal:
+ *
+ * - Taylor 1996 (J Clin Invest): a fifth of a meal's carbohydrate ends up as
+ *   liver glycogen.
+ * - Petersen 1996 (Am J Physiol): 5 to 12 hours after a meal the liver's
+ *   glycogen covers 45% of the glucose the body uses.
+ * - Rothman 1991 (Science): liver glycogen 37% down at 15 hours, about half
+ *   at 22, 83% at 64; newly made glucose is 64% of the supply over the first
+ *   22 hours and 96% by 64, and after 22 hours the liver gives its glycogen
+ *   up at under half the pace.
+ * - Klein 1993 (Am J Physiol): fat release doubles between 12 and 72 hours,
+ *   60% of that between 12 and 24 and fastest from 18 to 24; blood sugar
+ *   falls a quarter and insulin a half, most of that in the first day.
+ * - Deru 2021 (Med Sci Sports Exerc): ketones pass 0.5 mmol/L at 21 hours
+ *   (SD 3).
+ * - Bergman 2007 (Am J Physiol): after 48 hours the body takes up about
+ *   half the glucose for the same insulin (46% in lean people, 58% in
+ *   obese); the liver answers insulin as before.
+ * - Ho 1988 (J Clin Invest): growth hormone's pulses are amplified on the
+ *   first day and its daily amount is three times as high on the fifth.
+ * - Hasselbalch 1994 (J Cereb Blood Flow Metab): at 3.5 days ketones cover
+ *   a quarter of the brain's energy and it uses a quarter less glucose.
+ * - Autophagy: in people only signs of it have been measured, in muscle at
+ *   72 hours (a marker up 30%, Vendelbo 2014, PLoS One) and in white blood
+ *   cells within four days (Pietrocola 2017, Autophagy); when it starts or
+ *   peaks has not, so no stage is named for it. Immune and stem-cell
+ *   renewal is a finding in mice (Cheng 2014, Cell Stem Cell).
+ *
+ * The transitions are gradual and shift by hours with the size of the last
+ * meal, activity and the person.
  */
 export const FASTING_STAGES: FastingStage[] = [
   {
@@ -118,7 +145,7 @@ export const FASTING_STAGES: FastingStage[] = [
     emoji: "🍽️",
     title: "Fed state",
     blurb:
-      "Digesting and absorbing the last meal. Insulin is elevated and the body stores the surplus.",
+      "Digesting and absorbing the last meal. Insulin is up and the liver stores carbohydrate, about a fifth of what the meal had.",
   },
   {
     fromH: 4,
@@ -126,7 +153,7 @@ export const FASTING_STAGES: FastingStage[] = [
     emoji: "📉",
     title: "Early fast",
     blurb:
-      "Insulin falls and the liver taps its glycogen store to keep blood sugar steady.",
+      "Insulin falls. The liver gives up its glycogen at its fastest, which covers about half the glucose the body uses; the rest it makes new.",
   },
   {
     fromH: 12,
@@ -134,7 +161,7 @@ export const FASTING_STAGES: FastingStage[] = [
     emoji: "🔥",
     title: "Fat burning",
     blurb:
-      "Glycogen runs low, so fat becomes the main fuel and mild ketosis begins.",
+      "The fat stores release more and more: most of the rise over a three-day fast comes between 12 and 24 hours. The liver still holds about two-thirds of its glycogen.",
   },
   {
     fromH: 18,
@@ -142,31 +169,31 @@ export const FASTING_STAGES: FastingStage[] = [
     emoji: "⚡",
     title: "Ketosis",
     blurb:
-      "Ketone levels climb and start fueling the brain. Autophagy (cellular self-cleanup) begins switching on.",
+      "Ketones pass 0.5 mmol/L: at 21 hours on average, for most people between 18 and 24. Fat release climbs fastest in these hours, and the liver's glycogen is about half gone.",
   },
   {
     fromH: 24,
     toH: 48,
-    emoji: "♻️",
-    title: "Autophagy",
+    emoji: "🛡️",
+    title: "Glucose sparing",
     blurb:
-      "Cleanup accelerates: cells recycle damaged proteins and worn-out organelles. Growth hormone rises to protect muscle.",
+      "The body saves its glucose for the brain: by 48 hours the muscles take up about half as much for the same insulin, and the liver gives up its glycogen at under half the earlier pace. Growth hormone pulses grow.",
   },
   {
     fromH: 48,
     toH: 72,
-    emoji: "🧹",
-    title: "Deep autophagy",
+    emoji: "🕯️",
+    title: "Running on fat",
     blurb:
-      "Autophagy nears its peak while insulin sensitivity resets and old immune cells are cleared out.",
+      "The liver's glycogen is nearly spent, a sixth left at 64 hours, and almost all glucose is newly made. By 72 hours fat release is twice the overnight rate, blood sugar a quarter lower and insulin half.",
   },
   {
     fromH: 72,
     toH: null,
-    emoji: "🌱",
-    title: "Renewal",
+    emoji: "🧠",
+    title: "Brain on ketones",
     blurb:
-      "Stem-cell activity and immune regeneration pick up. Fasts this long need electrolytes and are best done with medical guidance.",
+      "At three and a half days ketones cover about a quarter of the brain's energy. Signs of autophagy have been measured in people at these lengths (in muscle at 72 hours, in white blood cells within four days), not when it starts or peaks. Fasts this long need electrolytes and are best done with medical guidance.",
   },
 ];
 

@@ -7,6 +7,7 @@ import {
   FERRITIN,
   OMEGA3,
   OMEGA3_TARGET,
+  SLEEP,
   betaAlanineStore,
   ferritinSeries,
   ferritinSteady,
@@ -17,6 +18,7 @@ import {
   omega3Index,
   omega3Rise,
   omega3Steady,
+  sleepDebt,
 } from "../src/lib/storeModels";
 
 const days = (n: number, amount: number) => Array.from({ length: n }, () => amount);
@@ -169,5 +171,30 @@ describe("beta-alanine", () => {
     expect(last(halfYear)).toBeGreaterThan(0.7);
     const stopped = betaAlanineStore([...days(168, 6.4), ...days(50, 0)]);
     expect(last(stopped) / last(halfYear)).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe("sleep debt", () => {
+  // Ramakrishnan 2016: debt rises and falls with a time constant of 7.00 days (standard error 1.67).
+  test("fades with the unified model's time constant", () => {
+    const run = sleepDebt([4, ...days(7, 8)], 8);
+    expect(must(run[0], "first night")).toBe(4);
+    expect(last(run) / 4).toBeCloseTo(Math.exp(-1), 6);
+    expect(SLEEP.halfLifeNights).toBeCloseTo(4.85, 2);
+  });
+
+  test("a steady shortfall settles, at seven nights' worth of it", () => {
+    // An hour short every night: 1 ÷ (1 − e^(−1/7)) = 7.5 hours owed, not ever more.
+    const owed = last(sleepDebt(days(120, 7), 8));
+    expect(owed).toBeCloseTo(1 / (1 - Math.exp(-1 / 7)), 3);
+    expect(owed).toBeGreaterThan(7);
+    expect(owed).toBeLessThan(8);
+  });
+
+  test("the need holds it at none, longer nights pay it back, and unsynced nights only fade it", () => {
+    expect(last(sleepDebt(days(30, 8), 8))).toBe(0);
+    expect(last(sleepDebt([6, 6, 10, 10], 8))).toBe(0);
+    const gap = sleepDebt([5, null, null], 8);
+    expect(last(gap)).toBeCloseTo(3 * Math.exp(-2 / 7), 6);
   });
 });

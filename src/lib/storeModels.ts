@@ -1075,14 +1075,26 @@ export function focusTotals(
 
 /**
  * Hours of sleep owed: each night short of your need adds to it, longer
- * nights pay it back, and old debt fades (half in about five nights) — a bad night
- * three weeks ago isn't still costing you. Nights with no sleep synced are
- * left out rather than counted as zero.
+ * nights pay it back, and old debt fades — a bad night three weeks ago isn't
+ * still costing you. Nights with no sleep synced are left out rather than
+ * counted as zero.
+ *
+ * This is the sleep debt of the unified model of performance (Ramakrishnan
+ * 2016, Sleep), counted in hours: there debt rises and falls exponentially
+ * with a time constant of 7 days (± 1.7; fitted to lapses of attention over
+ * a week of 3, 5, 7 or 9 hours in bed, then checked against five other
+ * studies), so it halves in just under five nights, and 8 hours a night
+ * holds it at none: the default need. That model also lets nights over 8
+ * hours bank a little credit; here the debt stops at none.
  */
+// Spec: BODY-34
 export const SLEEP = {
   defaultNeedH: 8,
   needs: [7, 7.5, 8, 8.5, 9] as const,
-  halfLifeNights: 5,
+  /** Time constant of the debt's rise and fall, nights. */
+  fadeNights: 7,
+  /** Nights in which old debt halves: 4.85. */
+  halfLifeNights: 7 * Math.LN2,
 };
 
 export const SLEEP_BANDS: readonly Band[] = [
@@ -1094,7 +1106,7 @@ export const SLEEP_BANDS: readonly Band[] = [
 
 /** Debt in hours after each night; `null` nights (no data) only fade it. */
 export function sleepDebt(nightsH: (number | null)[], needH: number): number[] {
-  const keep = Math.pow(0.5, 1 / SLEEP.halfLifeNights);
+  const keep = Math.exp(-1 / SLEEP.fadeNights);
   let debt = 0;
   return nightsH.map((h) => {
     debt *= keep;

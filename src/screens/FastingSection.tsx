@@ -181,7 +181,7 @@ function computeRecords(all: Fast[]): FastRecords {
 
 // Spec: BODY-33
 /**
- * Autophagy & fasting stages as a strip you scroll sideways. Where you are —
+ * The fasting stages as a strip you scroll sideways. Where you are —
  * the running fast, or the time since your last meal when there isn't one —
  * is highlighted and scrolled into the middle; what a stage means opens over
  * the page when you tap it, so the strip stays one row high.
@@ -886,12 +886,9 @@ export default function FastingSection() {
         className="section-title"
         style={{ display: "flex", alignItems: "center", gap: 2 }}
       >
-        Autophagy &amp; stages
+        Stages
         <InfoButton title="Fasting stages">
-          <p>
-            These timings are rough estimates from fasting research, much of it
-            done in animals.
-          </p>
+          <p>What studies measured in people who fasted, by hours since the last meal.</p>
           <p>
             Your last meal, your activity and your own metabolism shift them by
             hours in either direction. Treat the list as a map, not a

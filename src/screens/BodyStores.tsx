@@ -1251,7 +1251,7 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
             <p>
               Each night short of what you need adds to the debt; longer nights
               pay it back. Old debt fades (half of it in about{" "}
-              {SLEEP.halfLifeNights} nights), so a bad night three weeks ago
+              {Math.round(SLEEP.halfLifeNights)} nights), so a bad night three weeks ago
               isn&apos;t still counting. Nights with no sleep synced are left out.
             </p>
             <p>How much sleep you need:</p>
@@ -1263,10 +1263,10 @@ export function SleepCard({ snap, onNeed }: { snap: Snap; onNeed: (h: number) =>
           </>
         }
         spend={{
-          halfLife: <>{SLEEP.halfLifeNights} nights</>,
+          halfLife: <>{Math.round(SLEEP.halfLifeNights)} nights</>,
           means: (
             <>
-              Sleep you missed counts half as much after {SLEEP.halfLifeNights} nights. A night longer than your need
+              Sleep you missed counts half as much after {Math.round(SLEEP.halfLifeNights)} nights. A night longer than your need
               pays it back.
             </>
           ),
